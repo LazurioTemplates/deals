@@ -5,7 +5,7 @@
     "": {
       "name": "deals-app-v3",
       "dependencies": {
-        "@lazurio/module-kit": "github:Lazurio/module-kit#v0.6.0",
+        "@lazurio/module-kit": "github:Lazurio/module-kit#v0.7.0",
         "@lazurio/repository-db": "github:Lazurio/repository-db#v3.4.0",
         "@vitejs/plugin-react": "6.2.1",
         "design-system": "github:LazurioTemplates/design-system#v2.2.0",
@@ -52,7 +52,7 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
 
-    "@lazurio/module-kit": ["@lazurio/module-kit@github:Lazurio/module-kit#b3e34fe", {}, "Lazurio-module-kit-b3e34fe", "sha512-b56OFb9s/nkGsnh+4/DADKXavRv+Iler2xEshIv7cnTbNCkbCoqp+NRu3/28v2hr/fN4kvLAL/lctPpexLUBpA=="],
+    "@lazurio/module-kit": ["@lazurio/module-kit@github:Lazurio/module-kit#47f747a", {}, "Lazurio-module-kit-47f747a", "sha512-Sl9VV0ipFw4SB8ZYROSXIuQittkOD5/IRBmrkvBSq9GDv5dojv6l5mh36ec/UI73PUqxa/T8RZh4K3gkCuQIbg=="],
 
     "@lazurio/repository-db": ["@lazurio/repository-db@github:Lazurio/repository-db#f4f15a8", { "dependencies": { "yaml": "^2.8.0" }, "peerDependencies": { "react": ">=18" }, "optionalPeers": ["react"], "bin": { "repository-db": "./src/cli.ts" } }, "Lazurio-repository-db-f4f15a8", "sha512-MJm+QKeweW6Bt8oU5ks5UDYBF0BIW6OL7DBxiTvEEopHk/qzIjblSnQ+HRty13g510k8T0o/CtOtMkmEWLCXSA=="],
 

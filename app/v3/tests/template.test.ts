@@ -48,7 +48,7 @@ describe("module contract", () => {
     ]) {
       expect({ file, exists: existsSync(resolve(ROOT, file)) }).toEqual({ file, exists: true });
     }
-    expect(read("docs/extending.md")).toContain("app-data@2027.03");
+    expect(read("docs/extending.md")).toContain("app-data@2027.04");
     expect(read("docs/adoption.md")).toContain(
       "lazurio module create <Org>/<slug> --stack vite-react",
     );
@@ -111,7 +111,7 @@ describe("module contract", () => {
       zod: "4.6.7",
       "@biomejs/biome": "2.6.4",
       "@lazurio/repository-db": "github:Lazurio/repository-db#v3.4.0",
-      "@lazurio/module-kit": "github:Lazurio/module-kit#v0.6.0",
+      "@lazurio/module-kit": "github:Lazurio/module-kit#v0.7.0",
     });
     // bun.lock locks the design system exactly as package.json names it.
     const spec = packageJson.dependencies["design-system"];

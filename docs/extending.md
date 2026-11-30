@@ -169,7 +169,7 @@ change. A third language is a third string in every pair and a third start in
 
 ## Stack profile releases
 
-The template follows the stack profile [`app-data@2027.03`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
+The template follows the stack profile [`app-data@2027.04`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
 exact versions of Bun, TypeScript, Vite, React, Biome, Zod, repository-db and
 module-kit (see `app/v3/package.json`). A **stack profile release** moves
 those versions together: one template release that updates `packageManager`,
@@ -179,6 +179,14 @@ release. Between profile releases only patch versions with a security fix
 change. CI installs a pinned Lazurio CLI (`LAZURIO_VERSION` in
 `.github/workflows/check.yml`) for `lazurio module readiness`; a newer one is
 a change of that pin in a pull request of its own.
+
+Release 2027.04 adds the DEV frame of `@lazurio/module-kit` v0.7.0:
+`app/v3/bunfig.toml` registers `app/v3/src/dev-frame.ts` (`bunDevFramePlugin`) for
+the page Bun bundles in a development run. Only a run started with
+`LAZURIO_RUNTIME_SHELL_SCRIPT`, an agent's DEV run from a worktree, gets
+Lazurio's shell and `<lazurio-buddy version="dev">`; Lazurio removes the
+variable from every run it starts, so STAGING, production and the build in
+`dist/` get nothing.
 
 When `@lazurio/repository-db` words its Draft & Publish card in English
 ([Lazurio/repository-db#40](https://github.com/Lazurio/repository-db/issues/40)),
