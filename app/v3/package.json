@@ -1,7 +1,7 @@
 {
   "name": "deals-app-v3",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "packageManager": "bun@1.4.4",
   "scripts": {
@@ -25,7 +25,7 @@
     "@lazurio/module-kit": "github:Lazurio/module-kit#v0.7.0",
     "@lazurio/repository-db": "github:Lazurio/repository-db#v3.4.0",
     "@vitejs/plugin-react": "6.2.1",
-    "design-system": "github:LazurioTemplates/design-system#31443e65684b991418e3d5b8f43fafcee3759830",
+    "design-system": "github:LazurioTemplates/design-system#c5a2c8240085ec3f0ea863c83e34e68c3f94547e",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "vite": "8.3.5",

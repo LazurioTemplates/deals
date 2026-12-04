@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-04
+
+0.5.0 gives Deals Lazurio's own App look from the design system 3.0.0. The
+data does not change: an Organization on 0.4.0 takes the release as a merge,
+without a migration. An Organization on its own design system keeps its
+brand: every colour still comes from the design system's tokens.
+
+### For whoever uses it
+
+- **The frame of Lazurio.** A grey column with the module's stone, the App's
+  name and the Organization, and a simpler navigation: one item for deals,
+  with All, Active, Won and Lost as chips on the list itself. Every page head
+  is a title, a line of state and one action; a record shows where it sits
+  above its title.
+- **Changes waiting to be published** are a blue bar above every page that
+  says how many and opens Draft & publish.
+- **The overview** shows this month's forecast in the deep band with the next
+  six months (invoiced and planned) and the open pipeline and what is on the
+  way; the pipeline with chips by salesperson, a probability meter per stage
+  and lifted cards (three per stage, the rest one click away); the deals
+  closing soonest and the overdue payments as tables. The figures of the last
+  90 days are on the statistics page.
+- **Colour with a meaning.** Charts use the data colour (blue), an open stage
+  shows its probability as a small meter, won and lost keep their result
+  colours, overdue items carry an icon and a word, and no label is set in
+  capitals. The dark theme is Grafit.
+
+### For whoever takes it
+
+- The design system moves to `github:LazurioTemplates/design-system#v3.0.0`.
+  An Organization on its own design system takes its release 3.0.0 (or
+  later) first: the App uses the frame, the band, the meter and the plain
+  badges of 3.0.0.
+- `src/ui/stone.png` is the module's stone, a Lazurio brand asset outside the
+  MIT License (`NOTICE.md`). An Organization keeps it inside Lazurio or
+  replaces it with its own mark.
+- `styles/look.css` no longer overrides the design system's components; an
+  Organization that changed it merges its own sizes on top of the new file.
+
 ## 0.4.0 — 2026-11-30
 
 ### For whoever runs it

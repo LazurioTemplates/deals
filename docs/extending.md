@@ -85,7 +85,7 @@ Run `bun run check` and `bun run build` in `app/v3` before every pull request.
 
 The App takes its look from the Organization's design system, the package
 `design-system`, a dependency of `app/v3/package.json` on a released tag.
-This template depends on `github:LazurioTemplates/design-system#v2.2.0`;
+This template depends on `github:LazurioTemplates/design-system#v3.0.0`;
 `bun.lock` records the tag's commit and the archive's `sha512`, and `bun
 install --frozen-lockfile` installs exactly that. No file of the design system
 lives in this repository, and nothing imports it by a relative path (Module
@@ -98,20 +98,22 @@ Standard).
   come with the package; the page loads nothing from another origin.
   `src/ui/locale.ts` takes the language by the package's `resolveLocale()`
   and `readLazurioLocale()`.
-- **The App's look** sits between the design system and the App's layout:
-  `src/ui/styles/look.css`, imported right after `design-system/styles.css`.
-  It makes Deals a quiet, dense work tool: 13 px type and two weights, ink in
-  steps (strong, text, muted, faint), hairlines instead of borders, 40 px
-  table rows, 30 px navigation items, 28 px buttons, tinted pills, the page
-  on a white panel set into a gray frame. It adds sizes only (`--deals-*`);
-  every colour stays a `--ds-*` token, alone or mixed with transparency, so
-  the design system still sets the brand and both themes. The App's layout
+- **The App's frame** is the design system's App frame (`.ds-app` in
+  `src/ui/components/Layout.tsx`): a grey column with the module's stone
+  (`src/ui/stone.png`), the App's name and the Organization, the navigation,
+  and the page beside it with a page head. Inside it every component takes
+  the App's density from the design system: 32 px controls, 13.5 px text,
+  rounded-rectangle buttons and fields with a hairline ring, cards and tables
+  with a ring, lifted cards on the pipeline's grey columns, the deep band on
+  the overview and charts in the data colour.
+- **The App's look** (`src/ui/styles/look.css`, imported right after
+  `design-system/styles.css`) only names the design system's values for the
+  App's own layout (`--deals-*`): every colour, shadow, radius and size is a
+  `--ds-*` token, alone or mixed with transparency, so the design system
+  still sets the brand and both themes. The App's layout
   (`src/ui/styles.css`, `src/ui/styles/*.css`) names only those two scales.
-  An Organization whose design system should keep its own proportions
-  removes the import of `look.css` in `main.tsx`; the pages stay usable,
-  with the design system's sizes.
 - **A newer release of the design system** is a new tag in the dependency:
-  change `#v2.2.0`, run `bun install` and `bun run check`, read the release's
+  change `#v3.0.0`, run `bun install` and `bun run check`, read the release's
   `CHANGELOG.md`, look at the pages in both languages and both themes, and
   open a pull request that names the release.
 - **The Organization's own design system** (an adopted

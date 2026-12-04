@@ -246,7 +246,7 @@ set the Organization's identity:
   design system, change the dependency in `app/v3/package.json` to
   `"design-system": "git+ssh://git@github.com/<Org>/design-system.git#v<version>"`
   and run `bun install` (commit `bun.lock`); otherwise keep
-  `github:LazurioTemplates/design-system#v2.2.0` and tell the person the App
+  `github:LazurioTemplates/design-system#v3.0.0` and tell the person the App
   shows the example brand until they have their own. A private
   design system may not install in the Module's CI
   (Lazurio/LazurioPlatform#915): when the CI fails at `bun install` for
