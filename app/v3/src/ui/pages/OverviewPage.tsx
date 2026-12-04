@@ -1,4 +1,4 @@
-import { Badge, Band, BandStat, Button, Icon, Meter } from "design-system/react";
+import { Badge, Band, BandStat, Button, GettingStarted, Icon, Meter } from "design-system/react";
 import { useMemo, useState } from "react";
 import { localToday, monthOf } from "../../domain/common.ts";
 import { amountsOf, forecast, forecastRows } from "../../domain/forecast.ts";
@@ -8,6 +8,7 @@ import { openStages } from "../../domain/settings.ts";
 import { type AppData, dataSetOf } from "../App.tsx";
 import { monthName } from "../components/charts/format.ts";
 import { PageHeader, StageChip } from "../components/common.tsx";
+import { startSteps } from "../getting-started.ts";
 import { type CountWords, DEALS, useFormat, useLocale, useT } from "../i18n.tsx";
 import { useLookups } from "../lookups.ts";
 import { href } from "../routes.ts";
@@ -102,6 +103,13 @@ export function OverviewPage({
             </Button>
           ) : null
         }
+      />
+
+      <GettingStarted
+        id="deals-start"
+        title={t("Začínáme s Obchodními případy", "Getting started with Deals")}
+        steps={startSteps(data, locale)}
+        locale={locale}
       />
 
       <Band label={t("Forecast", "Forecast")} className="overview-band">

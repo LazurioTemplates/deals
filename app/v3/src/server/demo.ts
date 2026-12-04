@@ -6,8 +6,8 @@ import { parseLocale } from "../i18n/locale.ts";
 import { serve } from "./serve.ts";
 
 /**
- * `bun run dev:demo [cs|en]`: the App over the fictional example data in
- * that language, held in memory. Nothing is read from or written to a data
+ * `bun run dev:demo [cs|en] [empty]`: the App over the fictional example data
+ * in that language (or the empty start), held in memory. Nothing is read from or written to a data
  * repository, and every change is gone when the process ends. For trying the
  * template and for the Marketplace screenshots (open the App with `?lang=en`
  * for the English interface); never the start of a real Module.
@@ -17,9 +17,12 @@ import { serve } from "./serve.ts";
  * filled in by hand, as when ARES is down.
  */
 const locale = parseLocale(process.argv[2]) ?? "cs";
-const sample = readDataDirectory(seedDirectory(locale, "sample"));
+// `bun run dev:demo cs empty` starts from the empty start instead, as an
+// adopted Module does: the overview then shows Getting started.
+const start = process.argv[3] === "empty" ? "empty" : "sample";
+const sample = readDataDirectory(seedDirectory(locale, start));
 if (sample.issues.length > 0) {
-  console.error(`seed/${locale}/sample is not valid; run \`bun run validate:data\`.`);
+  console.error(`seed/${locale}/${start} is not valid; run \`bun run validate:data\`.`);
   process.exit(1);
 }
 

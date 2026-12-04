@@ -85,7 +85,7 @@ Run `bun run check` and `bun run build` in `app/v3` before every pull request.
 
 The App takes its look from the Organization's design system, the package
 `design-system`, a dependency of `app/v3/package.json` on a released tag.
-This template depends on `github:LazurioTemplates/design-system#v3.0.0`;
+This template depends on `github:LazurioTemplates/design-system#v3.1.0`;
 `bun.lock` records the tag's commit and the archive's `sha512`, and `bun
 install --frozen-lockfile` installs exactly that. No file of the design system
 lives in this repository, and nothing imports it by a relative path (Module
@@ -113,7 +113,7 @@ Standard).
   still sets the brand and both themes. The App's layout
   (`src/ui/styles.css`, `src/ui/styles/*.css`) names only those two scales.
 - **A newer release of the design system** is a new tag in the dependency:
-  change `#v3.0.0`, run `bun install` and `bun run check`, read the release's
+  change `#v3.1.0`, run `bun install` and `bun run check`, read the release's
   `CHANGELOG.md`, look at the pages in both languages and both themes, and
   open a pull request that names the release.
 - **The Organization's own design system** (an adopted

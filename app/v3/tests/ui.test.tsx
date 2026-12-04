@@ -49,7 +49,7 @@ import { StatsPage } from "../src/ui/pages/StatsPage.tsx";
 import { href, parseRoute, type Route } from "../src/ui/routes.ts";
 import { withOffset } from "../src/ui/time.ts";
 import { followWriteStatus, statusRetryDelay, WriteContext } from "../src/ui/write.tsx";
-import { sampleData, TODAY } from "./support/seed.ts";
+import { emptyData, sampleData, TODAY } from "./support/seed.ts";
 
 const stored = <T,>(value: T) => ({ value, revision: "r" });
 
@@ -276,6 +276,34 @@ describe("pages in English", () => {
         czech: [],
       });
     }
+  });
+});
+
+describe("Getting started on the overview", () => {
+  test("an empty start shows every step with its place and its sentence for the agent", () => {
+    const html = render("cs", <OverviewPage data={appDataOf(emptyData("cs"))} today={TODAY} />);
+    expect(html).toContain("Začínáme s Obchodními případy");
+    expect(html).toContain("0 z 5");
+    for (const step of [
+      "Údaje vaší firmy",
+      "Obchodníci",
+      "Ceník",
+      "Firmy a případy",
+      "Pošta a agent",
+    ]) {
+      expect(html).toContain(step);
+    }
+    expect(html).toContain('data-ds-copy="Nahrál jsem export z našeho dosavadního CRM');
+    expect(html).toContain('href="#/import"');
+  });
+
+  test("a step ticks itself off by the data, and a finished list does not show", () => {
+    const salespeople = { ...appDataOf(emptyData("en")), salespeople: appData("en").salespeople };
+    const one = render("en", <OverviewPage data={salespeople} today={TODAY} />);
+    expect(one).toContain("1 of 5");
+    expect(render("en", <OverviewPage data={appData("en")} today={TODAY} />)).not.toContain(
+      "Getting started with Deals",
+    );
   });
 });
 

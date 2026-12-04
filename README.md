@@ -79,7 +79,7 @@ the Organization writes in; both starts ship in both languages.
 | Stack profile | [`app-data@2027.04`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data): Bun 1.4.4, TypeScript 7.0.2, Vite 8.3.5, React 19.3.1, Biome 2.6.4, Zod 4.6.7, `@lazurio/repository-db` v3.4.0, `@lazurio/module-kit` v0.7.0, exact versions only |
 | Data | the Organization's own repository `deals-data`, branch `v3`, checked out as `db/` |
 | Shape of the data | Zod schemas in `app/v3/src/domain/`; the JSON Schemas of the data repository are generated from them |
-| Look of the App | the package `design-system`: [LazurioTemplates/design-system](https://github.com/LazurioTemplates/design-system) v3.0.0, a dependency on its released tag; the Organization's own design system replaces it by one line |
+| Look of the App | the package `design-system`: [LazurioTemplates/design-system](https://github.com/LazurioTemplates/design-system) v3.1.0, a dependency on its released tag; the Organization's own design system replaces it by one line |
 
 ```text
 app/v3/src/
@@ -152,8 +152,9 @@ creates a private Module with its data repository by `lazurio module create
 in the person's language and opens pull requests. Nothing is merged, published
 or sent without the person's instruction. An Organization on 0.1.x takes
 0.2.0 with the migration of its data ([`docs/adoption.md`](docs/adoption.md),
-"Taking 0.2.0"); 0.3.0 and 0.5.0 change only the look and the pages, not the
-data, and are taken as a merge (0.5.0 needs the design system 3.0.0).
+"Taking 0.2.0"); 0.3.0, 0.5.0 and 0.6.0 change only the look and the pages,
+not the data, and are taken as a merge (0.5.0 needs the design system 3.0.0,
+0.6.0 its 3.1.0).
 
 ## Screens
 

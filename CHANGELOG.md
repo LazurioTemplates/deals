@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-04
+
+People who take Deals are guided through making it their own.
+
+### For whoever uses it
+
+- **Getting started** at the top of the overview: your company, salespeople,
+  price list, companies and deals, and mail with your agent. Each step says
+  what to do, ticks itself off by the data (the company is no longer the
+  placeholder, there is a salesperson, an item, a deal, an e-mail activity),
+  opens its page and copies a sentence for your agent ("Zadat agentovi" /
+  "Ask your agent"). It can be hidden and disappears when every step is done.
+
+### For whoever takes it
+
+- The steps live in `docs/getting-started.json`; the App reads them and
+  `docs/adoption.md` ("Getting started with the person") has the agent walk
+  the person through the same steps and invent nothing.
+- The design system moves to `github:LazurioTemplates/design-system#v3.1.0`
+  (the component `GettingStarted`).
+- `bun run dev:demo cs empty` starts the demo from the empty start, as an
+  adopted Module does.
+
 ## 0.5.0 — 2026-12-04
 
 0.5.0 gives Deals Lazurio's own App look from the design system 3.0.0. The

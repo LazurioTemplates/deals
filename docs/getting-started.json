@@ -1,0 +1,83 @@
+{
+  "schema": "deals.getting-started.v1",
+  "about": "The steps that make Deals the Organization's own. The App shows them at the top of the overview until they are done (src/ui/getting-started.ts decides by the data); the agent walks the person through the same steps after an adoption (docs/adoption.md, Handoff).",
+  "steps": [
+    {
+      "id": "company",
+      "page": "settings",
+      "cs": {
+        "title": "Údaje vaší firmy",
+        "text": "Název, web a e-mail fakturační firmy na nabídky.",
+        "action": "Nastavení",
+        "prompt": "Vyplň v Obchodních případech údaje naší firmy (název, IČO, adresa, web, e-mail) podle našeho webu a ARES. Ukaž mi je, než je uložíš."
+      },
+      "en": {
+        "title": "Your company",
+        "text": "The billing entity's name, website and e-mail for quotes.",
+        "action": "Settings",
+        "prompt": "Fill in our company's details in Deals (name, company ID, address, website, e-mail) from our website. Show them to me before you save."
+      }
+    },
+    {
+      "id": "salespeople",
+      "page": "salespeople",
+      "cs": {
+        "title": "Obchodníci",
+        "text": "Lidé, kteří vedou obchodní případy.",
+        "action": "Obchodníci",
+        "prompt": "Přidej do Obchodních případů naše obchodníky: … Ke každému jméno, roli a e-mail."
+      },
+      "en": {
+        "title": "Salespeople",
+        "text": "The people who own the deals.",
+        "action": "Salespeople",
+        "prompt": "Add our salespeople to Deals: … With a name, a role and an e-mail for each."
+      }
+    },
+    {
+      "id": "pricebook",
+      "page": "import",
+      "cs": {
+        "title": "Ceník",
+        "text": "Položky a ceny z tabulky nebo od dodavatele.",
+        "action": "Import",
+        "prompt": "Nahrál jsem ceník do Souborů. Převezmi ho do ceníku Obchodních případů a ukaž mi náhled nových a změněných položek, než je uložíš."
+      },
+      "en": {
+        "title": "Price list",
+        "text": "Items and prices from a spreadsheet or a supplier.",
+        "action": "Import",
+        "prompt": "I uploaded our price list to Files. Take it into the price list of Deals and show me a preview of the new and changed items before you save them."
+      }
+    },
+    {
+      "id": "deals",
+      "page": "import",
+      "cs": {
+        "title": "Firmy a případy",
+        "text": "Převezměte data z dosavadního CRM nebo tabulky.",
+        "action": "Import",
+        "prompt": "Nahrál jsem export z našeho dosavadního CRM do Souborů. Převezmi z něj firmy, kontakty a obchodní případy a ukaž mi náhled, než je uložíš."
+      },
+      "en": {
+        "title": "Companies and deals",
+        "text": "Take the data over from your CRM or a spreadsheet.",
+        "action": "Import",
+        "prompt": "I uploaded the export of our CRM to Files. Take the companies, contacts and deals from it and show me a preview before you save them."
+      }
+    },
+    {
+      "id": "mail",
+      "cs": {
+        "title": "Pošta a agent",
+        "text": "Napojte poštu v Lazuriu; agent pak zakládá případy ze zpráv.",
+        "prompt": "Projdi poptávky v mé poště za poslední týden a založ z nich obchodní případy. Ukaž mi koncept, než ho publikuješ."
+      },
+      "en": {
+        "title": "Mail and your agent",
+        "text": "Connect your mail in Lazurio; your agent then creates deals from messages.",
+        "prompt": "Go through the inquiries in my mail from the last week and create deals from them. Show me the draft before you publish it."
+      }
+    }
+  ]
+}

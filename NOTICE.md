@@ -6,7 +6,7 @@ permission notice that MIT requires.
 
 The look of the App comes from the package
 [LazurioTemplates/design-system](https://github.com/LazurioTemplates/design-system)
-v3.0.0, a dependency (MIT, with its own `NOTICE` and the licenses of the fonts
+v3.1.0, a dependency (MIT, with its own `NOTICE` and the licenses of the fonts
 it carries); none of its files is copied here.
 
 The module's stone in `app/v3/src/ui/stone.png` (the mark beside the App's
