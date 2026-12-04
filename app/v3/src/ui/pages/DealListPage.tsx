@@ -16,17 +16,22 @@ import { CloseDealDialog } from "../components/CloseDeal.tsx";
 import { ErrorNotice, PageHeader, StageChip, stageTone } from "../components/common.tsx";
 import { type Column, DataTable } from "../components/DataTable.tsx";
 import { createQuoteFor } from "../components/deals/quoteActions.ts";
-import { DEALS, type Format, useFormat, useT } from "../i18n.tsx";
+import { type CountWords, DEALS, type Format, useFormat, useT } from "../i18n.tsx";
 import { QuoteStatusBadge } from "../labels.tsx";
 import { type Lookups, useLookups } from "../lookups.ts";
-import { type DealTab, href, navigate } from "../routes.ts";
+import { DEAL_TABS, type DealTab, href, navigate } from "../routes.ts";
 import { useCanWrite } from "../write.tsx";
 
 const TAB_TITLES: Record<DealTab, { cs: string; en: string }> = {
-  all: { cs: "Všechny případy", en: "All deals" },
+  all: { cs: "Všechny", en: "All" },
   open: { cs: "Aktivní", en: "Active" },
   won: { cs: "Vyhrané", en: "Won" },
   lost: { cs: "Ztracené", en: "Lost" },
+};
+
+const ACTIVE: CountWords = {
+  cs: { one: "aktivní", few: "aktivní", many: "aktivních" },
+  en: { one: "active", other: "active" },
 };
 
 /** Text compared without case and diacritics: „Účetní“ matches „ucet“. */
@@ -152,7 +157,8 @@ export function DealListPage({
   return (
     <section className="deal-list">
       <PageHeader
-        title={t.of(TAB_TITLES[tab])}
+        title={t("Případy", "Deals")}
+        subtitle={`${t.count(data.deals.length, DEALS)} · ${t.count(openValues.length, ACTIVE)}`}
         actions={
           canWrite ? (
             <Button
@@ -199,6 +205,18 @@ export function DealListPage({
           </>
         ) : null}
       </div>
+      <nav className="ds-chips deal-tabs" aria-label={t("Případy", "Deals")}>
+        {DEAL_TABS.map((entry) => (
+          <a
+            key={entry}
+            className="ds-chip"
+            href={href({ page: "deals", tab: entry })}
+            aria-current={entry === tab ? "page" : undefined}
+          >
+            {t.of(TAB_TITLES[entry])}
+          </a>
+        ))}
+      </nav>
       <div className="filter-bar">
         <div className="filter-bar-search deal-search">
           <Icon name="search" size="sm" className="deal-search-icon" />

@@ -25,7 +25,7 @@
     "@lazurio/module-kit": "github:Lazurio/module-kit#v0.7.0",
     "@lazurio/repository-db": "github:Lazurio/repository-db#v3.4.0",
     "@vitejs/plugin-react": "6.2.1",
-    "design-system": "github:LazurioTemplates/design-system#v2.2.0",
+    "design-system": "github:LazurioTemplates/design-system#2cd4652337e8414989f0dead40d7999e150cff94",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "vite": "8.3.5",

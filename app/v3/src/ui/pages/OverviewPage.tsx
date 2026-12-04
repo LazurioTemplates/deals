@@ -1,29 +1,26 @@
-import { Button } from "design-system/react";
-import { useMemo } from "react";
+import { Badge, Band, BandStat, Button, Icon, Meter } from "design-system/react";
+import { useMemo, useState } from "react";
 import { localToday, monthOf } from "../../domain/common.ts";
-import { probabilityOf } from "../../domain/deal.ts";
 import { amountsOf, forecast, forecastRows } from "../../domain/forecast.ts";
 import { sumAmounts } from "../../domain/money.ts";
-import { periodOf } from "../../domain/periods.ts";
+import { addMonths } from "../../domain/payment-plan.ts";
 import { openStages } from "../../domain/settings.ts";
-import { changeBasisPoints, stats } from "../../domain/stats.ts";
 import { type AppData, dataSetOf } from "../App.tsx";
-import { StatTile } from "../components/Board.tsx";
-import { changeText, monthName } from "../components/charts/format.ts";
-import { PageHeader } from "../components/common.tsx";
-import { DAYS, DEALS, useFormat, useLocale, useT } from "../i18n.tsx";
+import { monthName } from "../components/charts/format.ts";
+import { PageHeader, StageChip } from "../components/common.tsx";
+import { type CountWords, DEALS, useFormat, useLocale, useT } from "../i18n.tsx";
 import { useLookups } from "../lookups.ts";
-import { href, navigate } from "../routes.ts";
+import { href } from "../routes.ts";
 import { useCanWrite } from "../write.tsx";
 
 const SOONEST = 8;
 
 /**
- * The overview: the open pipeline by stage with the deals in each, this
- * month's forecast from the payment plans, what is on the way and overdue,
- * the results of the last 90 days and the open deals closing soonest. The
- * numbers come from the same pure functions as the forecast and the
- * statistics pages.
+ * The overview: this month's forecast from the payment plans in the deep
+ * band with the next months and what is on the way, the open pipeline by
+ * stage with the deals in each, the open deals closing soonest and the
+ * overdue payments. The numbers come from the same pure functions as the
+ * forecast page.
  */
 export function OverviewPage({
   data,
@@ -54,19 +51,46 @@ export function OverviewPage({
   const overdue = rows
     .filter((row) => row.state === "overdue")
     .sort((left, right) => (left.dueOn ?? "").localeCompare(right.dueOn ?? ""));
-  const period = useMemo(() => stats(set, periodOf("last90", today)), [set, today]);
   const soonest = openDeals
     .filter((entry) => entry.value.expectedClose !== undefined)
     .sort((left, right) =>
       (left.value.expectedClose ?? "").localeCompare(right.value.expectedClose ?? ""),
     )
     .slice(0, SOONEST);
-  const wonChange = changeBasisPoints(period.current.won.value, period.previous.won.value);
+
+  const owners = data.salespeople
+    .map((entry) => entry.value)
+    .filter((person) => openDeals.some((entry) => entry.value.ownerId === person.id));
+  const [owner, setOwner] = useState("");
+  const shown = (deals: typeof openDeals) =>
+    owner ? deals.filter((entry) => entry.value.ownerId === owner) : deals;
+  // The band's chart: this month and the five after it, what is invoiced
+  // (paid included) and what is only planned.
+  const outlookMonths = Array.from({ length: 6 }, (_, index) => {
+    const month = addMonths(thisMonth, index);
+    const amounts = amountsOf(rows.filter((row) => row.month === month));
+    return {
+      month,
+      done: amounts.invoiced,
+      plan: Math.max(0, amounts.forecast - amounts.invoiced),
+    };
+  });
+  const peak = Math.max(1, ...outlookMonths.map((entry) => entry.done + entry.plan));
+  const pipelineValue = sumAmounts(openDeals.map((entry) => entry.value.value));
+  const meta = [
+    t.count(openDeals.length, OPEN_DEALS),
+    overdue.length > 0
+      ? `${t.count(overdue.length, PAYMENTS)} ${t("po splatnosti", "overdue")}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <section className="overview-page">
       <PageHeader
-        title={t("Přehled obchodu", "Sales overview")}
+        title={t("Přehled", "Overview")}
+        subtitle={meta}
         actions={
           canWrite ? (
             <Button
@@ -80,201 +104,278 @@ export function OverviewPage({
         }
       />
 
-      <div className="stat-tiles">
-        <StatTile
+      <Band label={t("Forecast", "Forecast")} className="overview-band">
+        <BandStat
+          lead
           label={t(
-            `Forecast: ${monthName(thisMonth, locale)}`,
-            `Forecast: ${monthName(thisMonth, locale)}`,
+            `Forecast na ${monthName(thisMonth, locale)}`,
+            `Forecast for ${monthName(thisMonth, locale)}`,
           )}
           value={f.money(month?.forecast ?? 0)}
-          note={t(
-            `vyfakturováno ${f.money(month?.invoiced ?? 0)} · zaplaceno ${f.money(month?.paid ?? 0)}`,
-            `invoiced ${f.money(month?.invoiced ?? 0)} · paid ${f.money(month?.paid ?? 0)}`,
-          )}
-          onOpen={() => navigate({ page: "forecast" })}
+          sub={
+            (month?.forecast ?? 0) > 0 && (month?.paid ?? 0) >= (month?.forecast ?? 0)
+              ? t("Zaplaceno celé", "Paid in full")
+              : t(`Zaplaceno ${f.money(month?.paid ?? 0)}`, `Paid ${f.money(month?.paid ?? 0)}`)
+          }
         />
-        <StatTile
+        <a
+          className="band-chart"
+          href={href({ page: "forecast" })}
+          aria-label={t("Otevřít forecast", "Open the forecast")}
+        >
+          <span className="band-chart-legend" aria-hidden="true">
+            <span>
+              <i className="is-done" />
+              {t("Vyfakturováno", "Invoiced")}
+            </span>
+            <span>
+              <i className="is-plan" />
+              {t("Plán", "Plan")}
+            </span>
+          </span>
+          <span className="band-chart-bars">
+            {outlookMonths.map((entry) => (
+              <span
+                key={entry.month}
+                className="band-chart-bar"
+                title={`${monthName(entry.month, locale)}: ${f.money(entry.done + entry.plan)}`}
+              >
+                <i className="is-plan" style={{ height: `${(entry.plan / peak) * 100}%` }} />
+                <i className="is-done" style={{ height: `${(entry.done / peak) * 100}%` }} />
+              </span>
+            ))}
+          </span>
+          <span className="band-chart-months" aria-hidden="true">
+            {outlookMonths.map((entry, index) => (
+              <span key={entry.month} className={index === 0 ? "is-now" : undefined}>
+                {monthName(entry.month, locale).slice(0, 3)}
+              </span>
+            ))}
+          </span>
+        </a>
+        <BandStat
+          tile
+          label={t("Otevřená pipeline", "Open pipeline")}
+          value={f.money(pipelineValue)}
+          sub={t.count(openDeals.length, DEALS)}
+        />
+        <BandStat
+          tile
           label={t("Na cestě", "On the way")}
           value={f.money(all.onTheWay)}
-          note={t("vyfakturováno, nezaplaceno", "invoiced, not paid yet")}
-          onOpen={() => navigate({ page: "forecast" })}
+          sub={t("Vyfakturováno, čeká na platbu", "Invoiced, waiting for payment")}
         />
-        <StatTile
-          label={t("Po splatnosti", "Overdue")}
-          value={
-            <span className={all.overdue > 0 ? "danger" : undefined}>{f.money(all.overdue)}</span>
-          }
-          note={t.count(overdue.length, PAYMENTS)}
-        />
-        <StatTile
-          label={t("Otevřená pipeline", "Open pipeline")}
-          value={f.money(sumAmounts(openDeals.map((entry) => entry.value.value)))}
-          note={t.count(openDeals.length, DEALS)}
-          onOpen={() => navigate({ page: "deals", tab: "open" })}
-        />
-      </div>
+      </Band>
 
-      <h2 id="pipeline-heading">{t("Pipeline", "Pipeline")}</h2>
-      <section className="pipeline" aria-labelledby="pipeline-heading">
-        {pipeline.map(({ stage, deals, sum }) => (
-          <section key={stage.id} className="pipeline-column" aria-label={stage.label}>
-            <header className="pipeline-head">
-              <h3>{stage.label}</h3>
-              <span className="muted small">
-                {t.count(deals.length, DEALS)} · {f.rate(stage.probability * 100)}
-              </span>
-              <span className="num pipeline-sum">{f.money(sum)}</span>
-            </header>
-            {deals.length === 0 ? (
-              <p className="muted small">{t("Žádný případ.", "No deal.")}</p>
-            ) : (
-              <ul className="deal-cards">
-                {deals.map((entry) => {
-                  const deal = entry.value;
-                  const own = deal.probability !== undefined;
-                  return (
-                    <li key={deal.id} className="deal-card">
-                      <a className="deal-card-title" href={href({ page: "deal", id: deal.id })}>
-                        {deal.title}
-                      </a>
-                      <span className="muted small deal-card-company">
-                        {lookups.companyName(deal.companyId)}
-                      </span>
-                      <span className="deal-card-meta">
-                        <span className="num">{f.money(deal.value)}</span>
-                        <span className="muted small">
-                          {own ? `${f.rate(probabilityOf(deal, stage) * 100)} · ` : ""}
-                          {deal.expectedClose === undefined ? (
-                            t("bez data", "no date")
-                          ) : deal.expectedClose < today ? (
-                            <span className="warning">
-                              {t("po termínu", "overdue")} {f.date(deal.expectedClose)}
-                            </span>
-                          ) : (
-                            f.date(deal.expectedClose)
-                          )}
-                        </span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        ))}
+      <section aria-labelledby="pipeline-heading">
+        <div className="ds-section-head">
+          <h2 className="ds-section-head__title" id="pipeline-heading">
+            {t("Pipeline", "Pipeline")}
+          </h2>
+          {owners.length > 1 ? (
+            <fieldset className="ds-chips">
+              <legend className="ds-visually-hidden">{t("Obchodník", "Salesperson")}</legend>
+              <button
+                type="button"
+                className="ds-chip"
+                aria-pressed={owner === ""}
+                onClick={() => setOwner("")}
+              >
+                {t("Všichni", "Everyone")}
+              </button>
+              {owners.map((person) => (
+                <button
+                  key={person.id}
+                  type="button"
+                  className="ds-chip"
+                  aria-pressed={owner === person.id}
+                  onClick={() => setOwner(person.id)}
+                >
+                  {person.name}
+                </button>
+              ))}
+            </fieldset>
+          ) : null}
+          <a className="section-link" href={href({ page: "deals", tab: "open" })}>
+            {t("Všechny případy", "All deals")}
+            <Icon name="arrow-right" size="sm" />
+          </a>
+        </div>
+        <div className="pipeline">
+          {pipeline.map(({ stage, deals }) => {
+            const visible = shown(deals);
+            const sum = sumAmounts(visible.map((entry) => entry.value.value));
+            const first = visible.slice(0, CARDS);
+            return (
+              <section key={stage.id} className="pipeline-column" aria-label={stage.label}>
+                <header className="pipeline-head">
+                  <h3>
+                    {stage.label} <span className="pipeline-count">{visible.length}</span>
+                  </h3>
+                  <span className="pipeline-head-row">
+                    <span className="num pipeline-sum">{f.money(sum)}</span>
+                    <Meter value={stage.probability} label={t("Pravděpodobnost", "Probability")} />
+                  </span>
+                </header>
+                {visible.length === 0 ? (
+                  <p className="muted small pipeline-empty">{t("Žádný případ.", "No deal.")}</p>
+                ) : (
+                  <ul className="deal-cards">
+                    {first.map((entry) => {
+                      const deal = entry.value;
+                      const late = deal.expectedClose !== undefined && deal.expectedClose < today;
+                      return (
+                        <li key={deal.id} className="deal-card">
+                          <a className="deal-card-title" href={href({ page: "deal", id: deal.id })}>
+                            {deal.title}
+                          </a>
+                          <span className="muted small deal-card-company">
+                            {lookups.companyName(deal.companyId)}
+                          </span>
+                          <span className="deal-card-meta">
+                            <span className="num deal-card-value">{f.money(deal.value)}</span>
+                            {late ? (
+                              <Badge tone="warning" icon="clock" plain>
+                                {t("Po termínu", "Overdue")}
+                              </Badge>
+                            ) : (
+                              <span className="muted small">
+                                {deal.expectedClose === undefined
+                                  ? t("Bez data", "No date")
+                                  : f.date(deal.expectedClose)}
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {visible.length > first.length ? (
+                  <a className="pipeline-more" href={href({ page: "deals", tab: "open" })}>
+                    {t(
+                      `+ ${visible.length - first.length} další`,
+                      `+ ${visible.length - first.length} more`,
+                    )}
+                  </a>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
       </section>
 
-      <div className="overview-grid">
-        <article className="ds-card">
-          <header className="overview-card-head">
-            <h2>{t("Posledních 90 dní", "The last 90 days")}</h2>
-            <a href={href({ page: "stats" })} className="small">
-              {t("Statistiky", "Statistics")}
-            </a>
-          </header>
-          <dl className="figures">
-            <div>
-              <dt>{t("Vyhráno", "Won")}</dt>
-              <dd>
-                {period.current.won.count} · {f.money(period.current.won.value)}
-                {period.previous.won.value > 0 ? (
-                  <span className="muted small"> {changeText(wonChange, f.rate, locale)}</span>
-                ) : null}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("Konverze", "Conversion")}</dt>
-              <dd>{f.rate(period.conversionBasisPoints)}</dd>
-            </div>
-            <div>
-              <dt>{t("Ztracené", "Lost")}</dt>
-              <dd>
-                {period.lost.count} · {f.money(period.lost.value)}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("Průměrná výhra", "Average win")}</dt>
-              <dd>{period.averageWonValue === null ? "–" : f.money(period.averageWonValue)}</dd>
-            </div>
-            <div>
-              <dt>{t("Průměrný cyklus", "Average cycle")}</dt>
-              <dd>
-                {period.averageCycleDays === null ? "–" : t.count(period.averageCycleDays, DAYS)}
-              </dd>
-            </div>
-          </dl>
-        </article>
-
-        <article className="ds-card">
-          <h2>{t("Nejbližší uzavření", "Closing soonest")}</h2>
+      <div className="overview-tables">
+        <section className="ds-table-wrap overview-table">
+          <h2 className="overview-table-title">
+            {t("Nejbližší uzavření", "Closing soonest")} <span>{soonest.length}</span>
+          </h2>
           {soonest.length === 0 ? (
-            <p className="muted small">
+            <p className="muted small overview-table-empty">
               {t("Žádný otevřený případ s datem.", "No open deal with a date.")}
             </p>
           ) : (
-            <ul className="overview-list">
-              {soonest.map((entry) => {
-                const deal = entry.value;
-                const late = (deal.expectedClose ?? "") < today;
-                return (
-                  <li key={deal.id}>
-                    <span className="overview-list-main">
-                      <a href={href({ page: "deal", id: deal.id })}>{deal.title}</a>
-                      <span className="small muted">
-                        {lookups.companyName(deal.companyId)} ·{" "}
-                        {lookups.stage(deal.stageId)?.label ?? deal.stageId}
-                      </span>
-                    </span>
-                    <span className="overview-list-side">
-                      <span className="num">{f.money(deal.value)}</span>
-                      <span className={late ? "small warning" : "small muted"}>
-                        {late ? `${t("po termínu", "overdue")} ` : ""}
-                        {f.date(deal.expectedClose)}
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <table className="ds-table">
+              <thead>
+                <tr>
+                  <th>{t("Případ", "Deal")}</th>
+                  <th>{t("Fáze", "Stage")}</th>
+                  <th className="ds-table__num">{t("Hodnota", "Value")}</th>
+                  <th className="ds-table__num">{t("Uzavření", "Close")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {soonest.map((entry) => {
+                  const deal = entry.value;
+                  const late = (deal.expectedClose ?? "") < today;
+                  return (
+                    <tr key={deal.id}>
+                      <td>
+                        <a href={href({ page: "deal", id: deal.id })} className="cell-name">
+                          {deal.title}
+                        </a>
+                        <span className="cell-sub">{lookups.companyName(deal.companyId)}</span>
+                      </td>
+                      <td>
+                        <StageChip stage={lookups.stage(deal.stageId)} />
+                      </td>
+                      <td className="ds-table__num">{f.money(deal.value)}</td>
+                      <td className="ds-table__num">
+                        {late ? (
+                          <Badge tone="warning" icon="clock" plain>
+                            {f.date(deal.expectedClose)}
+                          </Badge>
+                        ) : (
+                          <span className="muted">{f.date(deal.expectedClose)}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
-        </article>
+        </section>
 
-        <article className="ds-card">
-          <h2>{t("Platby po splatnosti", "Overdue payments")}</h2>
+        <section className="ds-table-wrap overview-table">
+          <h2 className="overview-table-title">
+            {t("Platby po splatnosti", "Overdue payments")} <span>{overdue.length}</span>
+          </h2>
           {overdue.length === 0 ? (
-            <p className="muted small">{t("Nic není po splatnosti.", "Nothing is overdue.")}</p>
+            <p className="muted small overview-table-empty">
+              {t("Nic není po splatnosti.", "Nothing is overdue.")}
+            </p>
           ) : (
-            <ul className="overview-list">
-              {overdue.map((row) => (
-                <li key={row.key}>
-                  <span className="overview-list-main">
-                    {row.dealId ? (
-                      <a href={href({ page: "deal", id: row.dealId })}>{row.title}</a>
-                    ) : (
-                      <a href={href({ page: "forecast" })}>{row.title}</a>
-                    )}
-                    <span className="small muted">
-                      {lookups.companyName(row.companyId)}
-                      {row.label ? ` · ${row.label}` : ""}
-                    </span>
-                  </span>
-                  <span className="overview-list-side">
-                    <span className="num">{f.money(row.amount)}</span>
-                    <span className="small danger">
-                      {t("splatné", "due")} {f.date(row.dueOn)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <table className="ds-table">
+              <thead>
+                <tr>
+                  <th>{t("Platba", "Payment")}</th>
+                  <th className="ds-table__num">{t("Částka", "Amount")}</th>
+                  <th className="ds-table__num">{t("Splatnost", "Due")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overdue.map((row) => (
+                  <tr key={row.key}>
+                    <td>
+                      <a
+                        href={href(
+                          row.dealId ? { page: "deal", id: row.dealId } : { page: "forecast" },
+                        )}
+                        className="cell-name"
+                      >
+                        {row.title}
+                      </a>
+                      <span className="cell-sub">
+                        {lookups.companyName(row.companyId)}
+                        {row.label ? ` · ${row.label}` : ""}
+                      </span>
+                    </td>
+                    <td className="ds-table__num">{f.money(row.amount)}</td>
+                    <td className="ds-table__num">
+                      <Badge tone="danger" plain>
+                        {f.date(row.dueOn)}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
-        </article>
+        </section>
       </div>
     </section>
   );
 }
 
-const PAYMENTS = {
+const CARDS = 3;
+
+const OPEN_DEALS: CountWords = {
+  cs: { one: "otevřený případ", few: "otevřené případy", many: "otevřených případů" },
+  en: { one: "open deal", other: "open deals" },
+};
+
+const PAYMENTS: CountWords = {
   cs: { one: "platba", few: "platby", many: "plateb" },
   en: { one: "payment", other: "payments" },
 };

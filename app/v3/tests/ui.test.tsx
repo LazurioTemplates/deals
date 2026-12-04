@@ -197,29 +197,33 @@ describe("routes", () => {
 describe("pages in Czech", () => {
   const html = pages("cs");
 
-  test("the overview: the pipeline, the forecast and the period", () => {
-    expect(html.overview).toContain("Přehled obchodu");
+  test("the overview: the forecast band, the pipeline and what to handle", () => {
+    expect(html.overview).toContain("Přehled");
+    expect(html.overview).toContain("ds-band");
     for (const stage of ["Nový kontakt", "Ověřená potřeba", "Nabídka", "Jednání"]) {
       expect(html.overview).toContain(stage);
     }
     expect(html.overview).not.toContain("<h3>Vyhráno</h3>");
     // Lead: D-2026-0001 and D-2026-0007, 210 000 Kč.
-    expect(html.overview).toContain("2 případy");
+    expect(html.overview).toContain('<span class="pipeline-count">2</span>');
     expect(html.overview).toContain(nb("210 000,00 Kč"));
+    expect(html.overview).toContain("9 otevřených případů");
     // This month's forecast: the paid service fee of November.
     expect(html.overview).toContain(nb("24 000,00 Kč"));
     // Invoiced and unpaid: the deposit of D-2026-0011 and the consulting row.
     expect(html.overview).toContain("Na cestě");
     expect(html.overview).toContain(nb("170 780,00 Kč"));
     // D-2026-0008 was expected on 30. 10. 2026.
-    expect(html.overview).toContain("po termínu");
-    // The last 90 days: three won and two lost.
-    expect(html.overview).toContain(nb("60 %"));
-    expect(html.overview).toContain("71 dní");
+    expect(html.overview).toContain("Po termínu");
+    // Two payments are overdue: the page says so and lists them.
+    expect(html.overview).toContain("2 platby po splatnosti");
+    expect(html.overview).toContain("Platby po splatnosti");
+    expect(html.overview).toContain("Nejbližší uzavření");
   });
 
   test("the deals: tabs, a deal with its activities, closing", () => {
-    expect(html.deals).toContain("Všechny případy");
+    expect(html.deals).toContain("Případy");
+    expect(html.deals).toContain('aria-current="page">Všechny</a>');
     expect(html.deals).toContain("Hodnota aktivních");
     expect(html.deals).toContain(nb("2 435 900,10 Kč"));
     expect(html.deals).toContain(nb("759 400,00 Kč"));
@@ -254,9 +258,9 @@ describe("pages in English", () => {
   const html = pages("en");
 
   test("say the same in English", () => {
-    expect(html.overview).toContain("Sales overview");
+    expect(html.overview).toContain("Overview");
     expect(html.overview).toContain(nb("CZK 170,780.00"));
-    expect(html.overview).toContain("71 days");
+    expect(html.overview).toContain("Closing soonest");
     expect(html.deals).toContain("Value of won deals");
     expect(html.forecast).toContain("Forecast 2026");
     expect(html.quotes).toContain("Quotes");

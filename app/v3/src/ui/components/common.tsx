@@ -1,5 +1,5 @@
 import { cx, fieldIds, type Tone } from "design-system";
-import { Alert, Badge, Icon } from "design-system/react";
+import { Alert, Badge, Icon, Meter } from "design-system/react";
 import { cloneElement, isValidElement, type ReactElement, type ReactNode, useId } from "react";
 import type { Stage } from "../../domain/settings.ts";
 import { ApiError } from "../api.ts";
@@ -20,11 +20,22 @@ export function stageTone(stage: Pick<Stage, "kind" | "probability">): Tone {
   return "warning";
 }
 
-/** The stage of a deal as a chip: its label, coloured by where it stands. */
+/**
+ * The stage of a deal: an open stage is its name with a small meter of its
+ * probability in the data colour; won and lost are results, so they carry
+ * their state's colour, icon and word.
+ */
 export function StageChip({ stage }: { stage: Stage | undefined }) {
   const t = useT();
   if (!stage) return <Badge tone="warning">{t("neznámá fáze", "unknown stage")}</Badge>;
-  return <Badge tone={stageTone(stage)}>{stage.label}</Badge>;
+  if (stage.kind === "won") return <Badge tone="success">{stage.label}</Badge>;
+  if (stage.kind === "lost") return <Badge tone="danger">{stage.label}</Badge>;
+  return (
+    <span className="stage-chip">
+      <Meter value={stage.probability} label={t("Pravděpodobnost", "Probability")} text={false} />
+      {stage.label}
+    </span>
+  );
 }
 
 const CONTROL_CLASS: Record<string, string> = {
@@ -138,10 +149,9 @@ export function fieldErrors(error: unknown): Record<string, string> {
 }
 
 /**
- * The top of a page. One quiet row: where the page sits (the section, then the
- * page) and its actions on the right. A list or a dashboard is named by that
- * row alone; a record's page (one with an `eyebrow`, e.g. "Deal D-0004") adds
- * its name as a large title under it.
+ * The top of a page, as in Lazurio: the title, one line of state under it and
+ * the page's action on the right. A record's page (one with an `eyebrow`,
+ * e.g. "Deal D-0004") shows where it sits above its title.
  */
 export function PageHeader({
   eyebrow,
@@ -157,29 +167,27 @@ export function PageHeader({
   const place = usePagePlace();
   const record = eyebrow !== undefined && eyebrow !== null && eyebrow !== false;
   return (
-    <header className={cx("page-header", record && "page-header--record")}>
-      <div className="page-bar">
-        <div className="page-path">
-          {place ? (
-            <>
-              <a className="page-path-parent" href={place.sectionHref}>
-                {place.section}
-              </a>
-              <span className="page-path-separator" aria-hidden="true">
-                /
-              </span>
-            </>
-          ) : null}
-          {record ? (
+    <header className={cx("ds-page-head page-header", record && "page-header--record")}>
+      <div className="ds-page-head__text">
+        {record ? (
+          <p className="page-path">
+            {place ? (
+              <>
+                <a className="page-path-parent" href={place.sectionHref}>
+                  {place.section}
+                </a>
+                <span className="page-path-separator" aria-hidden="true">
+                  /
+                </span>
+              </>
+            ) : null}
             <span className="page-path-current">{eyebrow}</span>
-          ) : (
-            <h1 className="page-path-current page-title">{title}</h1>
-          )}
-        </div>
-        {actions ? <div className="actions">{actions}</div> : null}
+          </p>
+        ) : null}
+        <h1 className="ds-page-head__title page-title">{title}</h1>
+        {subtitle ? <p className="ds-page-head__meta page-subtitle">{subtitle}</p> : null}
       </div>
-      {record ? <h1 className="page-title page-title--record">{title}</h1> : null}
-      {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+      {actions ? <div className="ds-page-head__actions actions">{actions}</div> : null}
     </header>
   );
 }

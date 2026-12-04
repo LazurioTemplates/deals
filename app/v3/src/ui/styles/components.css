@@ -178,10 +178,9 @@
   color: var(--deals-ink-muted);
   font-size: var(--deals-tiny);
   font-weight: var(--deals-weight-strong);
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   text-align: center;
   text-overflow: ellipsis;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -448,11 +447,11 @@
 
 .stat-tile-value {
   color: var(--deals-ink-strong);
-  font-family: inherit;
-  font-size: var(--deals-title);
-  font-weight: var(--deals-weight-strong);
-  line-height: var(--deals-title-leading);
-  letter-spacing: var(--deals-tracking-title);
+  font-family: var(--ds-type-app-value-font);
+  font-size: var(--ds-type-app-value-size);
+  font-weight: var(--deals-weight-heading);
+  line-height: var(--ds-type-app-value-leading);
+  letter-spacing: var(--ds-type-app-value-tracking);
   font-variant-numeric: tabular-nums;
   text-align: start;
   overflow-wrap: anywhere;

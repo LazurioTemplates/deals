@@ -66,12 +66,12 @@
 /* The colours of the parts, in the swatches and the columns. */
 .forecast-swatch.is-paid,
 .forecast-column-part.is-paid {
-  background: color-mix(in srgb, var(--ds-color-success) 62%, var(--ds-color-surface));
+  background: var(--ds-color-data);
 }
 
 .forecast-swatch.is-invoiced,
 .forecast-column-part.is-invoiced {
-  background: color-mix(in srgb, var(--ds-color-info) 50%, var(--ds-color-surface));
+  background: color-mix(in srgb, var(--ds-color-data) 50%, var(--ds-color-surface));
 }
 
 .forecast-swatch.is-overdue,
@@ -81,7 +81,7 @@
 
 .forecast-swatch.is-planned,
 .forecast-column-part.is-planned {
-  background: color-mix(in srgb, var(--ds-color-ink) 13%, var(--ds-color-surface));
+  background: var(--ds-color-data-soft);
 }
 
 .forecast-chart-plot {
@@ -456,7 +456,6 @@
 }
 
 .forecast-month-label::first-letter {
-  text-transform: uppercase;
 }
 
 .forecast-month-figures {
@@ -648,7 +647,7 @@
   display: block;
   height: 100%;
   border-radius: var(--ds-radius-pill);
-  background: color-mix(in srgb, var(--ds-color-accent) 62%, var(--ds-color-surface));
+  background: var(--ds-color-data);
 }
 
 .forecast-hint {

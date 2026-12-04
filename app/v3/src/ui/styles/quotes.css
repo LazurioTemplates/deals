@@ -725,8 +725,7 @@
   color: var(--deals-ink-muted);
   font-size: var(--deals-small);
   font-weight: var(--deals-weight-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 .quote-sheet-name {

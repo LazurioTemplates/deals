@@ -1,10 +1,10 @@
 import type { DraftPanelInput } from "@lazurio/repository-db";
 import type { IconName } from "design-system";
-import { Alert, Icon, Nav } from "design-system/react";
+import { Alert, Button, Icon, Nav } from "design-system/react";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import type { Localized } from "../../i18n/locale.ts";
 import { dealsBrand } from "../../instance/brand.ts";
-import { useLocale, useT } from "../i18n.tsx";
+import { type CountWords, countWord, useLocale, useT } from "../i18n.tsx";
 import { type DealTab, href, type Route } from "../routes.ts";
 import { useReadOnly } from "../write.tsx";
 
@@ -13,14 +13,12 @@ interface NavItem {
   icon: IconName;
   route: Route;
   matches: Route["page"][];
-  /** For the deal tabs: the tab the item stands for. */
-  tab?: DealTab;
 }
 
 /**
  * The navigation in sections, as a sales team works: the pipeline, the
- * offers, the people, the numbers, and the tools. Each deal tab is an item
- * of its own, so a list of active deals is one click away.
+ * offers, the people, the numbers, and the tools. The tabs of the deals
+ * (active, won, lost) are chips on the list itself.
  */
 const SECTIONS: { title: Localized; items: NavItem[] }[] = [
   {
@@ -33,32 +31,10 @@ const SECTIONS: { title: Localized; items: NavItem[] }[] = [
         matches: ["overview"],
       },
       {
-        label: { cs: "Všechny případy", en: "All deals" },
+        label: { cs: "Případy", en: "Deals" },
         icon: "list",
         route: { page: "deals", tab: "all" },
         matches: ["deals", "deal", "new-deal"],
-        tab: "all",
-      },
-      {
-        label: { cs: "Aktivní", en: "Active" },
-        icon: "clock",
-        route: { page: "deals", tab: "open" },
-        matches: ["deals"],
-        tab: "open",
-      },
-      {
-        label: { cs: "Vyhrané", en: "Won" },
-        icon: "check-circle",
-        route: { page: "deals", tab: "won" },
-        matches: ["deals"],
-        tab: "won",
-      },
-      {
-        label: { cs: "Ztracené", en: "Lost" },
-        icon: "xmark-circle",
-        route: { page: "deals", tab: "lost" },
-        matches: ["deals"],
-        tab: "lost",
       },
     ],
   },
@@ -144,10 +120,8 @@ const SECTIONS: { title: Localized; items: NavItem[] }[] = [
   },
 ];
 
-/** Whether a navigation item is the page shown: a deal tab only on its own tab. */
+/** Whether a navigation item is the page shown. */
 function isCurrent(item: NavItem, route: Route): boolean {
-  if (route.page === "deals") return item.tab === route.tab;
-  if (item.tab && item.tab !== "all") return false;
   return item.matches.includes(route.page);
 }
 
@@ -175,7 +149,7 @@ export function usePagePlace(): PagePlace | null {
 export type NavCounts = Partial<Record<DealTab | Route["page"], number>>;
 
 function countOf(item: NavItem, counts: NavCounts): number | undefined {
-  if (item.tab) return counts[item.tab];
+  if (item.route.page === "deals") return counts.all;
   return counts[item.route.page];
 }
 
@@ -209,16 +183,16 @@ export function Layout({
     if (routeKey) setMenuOpen(false);
   }, [routeKey]);
   return (
-    <div className="shell">
-      <aside className={menuOpen ? "sidebar is-open" : "sidebar"}>
+    <div className="shell ds-app">
+      <aside className={menuOpen ? "sidebar ds-app__side is-open" : "sidebar ds-app__side"}>
         <div className="sidebar-header">
-          <span className="sidebar-mark" aria-hidden="true">
-            {organization.trim().charAt(0).toUpperCase() || "O"}
-          </span>
-          <span className="sidebar-names">
-            <span className="sidebar-product">{t("Obchodní případy", "Deals")}</span>
-            <span className="sidebar-context">{organization}</span>
-          </span>
+          <a className="ds-app__mark" href={href({ page: "overview" })}>
+            <span className="ds-app__mark-image deals-stone" aria-hidden="true" />
+            <span className="sidebar-names">
+              <span className="ds-app__name">{t("Obchodní případy", "Deals")}</span>
+              <span className="ds-app__org">{organization}</span>
+            </span>
+          </a>
           <button
             type="button"
             className="sidebar-menu-button"
@@ -235,7 +209,7 @@ export function Layout({
             <Nav
               key={section.title.en}
               id={`nav-section-${index}`}
-              title={t.of(section.title)}
+              title={index === 0 ? undefined : t.of(section.title)}
               items={section.items.map((item) => {
                 const count =
                   item.route.page === "draft" ? draftChanges : (countOf(item, counts) ?? null);
@@ -251,8 +225,23 @@ export function Layout({
           ))}
         </div>
       </aside>
-      <main className="content-area">
+      <main className="content-area ds-app__main">
         <PlaceContext.Provider value={place}>
+          {draftChanges !== null && route.page !== "draft" && !readOnly ? (
+            <Alert
+              inline
+              locale={locale}
+              actions={
+                <Button size="sm" href={href({ page: "draft" })}>
+                  {t("Zkontrolovat a publikovat", "Review and publish")}
+                </Button>
+              }
+            >
+              <p>
+                {t.count(draftChanges, CHANGES)} {countWord(locale, draftChanges, WAITING)}
+              </p>
+            </Alert>
+          ) : null}
           {readOnly ? (
             <Alert tone="warning" live="polite" locale={locale}>
               <p>
@@ -269,3 +258,13 @@ export function Layout({
     </div>
   );
 }
+
+const CHANGES: CountWords = {
+  cs: { one: "změna", few: "změny", many: "změn" },
+  en: { one: "change", other: "changes" },
+};
+
+const WAITING: CountWords = {
+  cs: { one: "čeká na publikování.", few: "čekají na publikování.", many: "čeká na publikování." },
+  en: { one: "is waiting to be published.", other: "are waiting to be published." },
+};

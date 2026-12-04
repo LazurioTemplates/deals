@@ -9,6 +9,11 @@ The look of the App comes from the package
 v2.2.0, a dependency (MIT, with its own `NOTICE` and the licenses of the fonts
 it carries); none of its files is copied here.
 
+The module's stone in `app/v3/src/ui/stone.png` (the mark beside the App's
+name) is a brand asset of Lazurio and is not licensed under the MIT License.
+It may be used only to mark this module inside Lazurio; a copy used anywhere
+else replaces it with its own mark.
+
 The shape of the App's storage port comes from
 [LazurioTemplates/mission-control](https://github.com/LazurioTemplates/mission-control)
 and [LazurioTemplates/quotes](https://github.com/LazurioTemplates/quotes),
