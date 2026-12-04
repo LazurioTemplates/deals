@@ -437,7 +437,7 @@ describe("module contract", () => {
 describe.skipIf(!TEMPLATE)("template contract (skipped in an adopted Module)", () => {
   test("the template pins the public design system", () => {
     expect(packageJson.dependencies["design-system"]).toBe(
-      "github:LazurioTemplates/design-system#v2.2.0",
+      "github:LazurioTemplates/design-system#v3.0.0",
     );
   });
 
