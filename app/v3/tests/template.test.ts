@@ -48,7 +48,7 @@ describe("module contract", () => {
     ]) {
       expect({ file, exists: existsSync(resolve(ROOT, file)) }).toEqual({ file, exists: true });
     }
-    expect(read("docs/extending.md")).toContain("app-data@2027.04");
+    expect(read("docs/extending.md")).toContain("app-data@2027.06");
     expect(read("docs/adoption.md")).toContain(
       "lazurio module create <Org>/<slug> --stack vite-react",
     );

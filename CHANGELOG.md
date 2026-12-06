@@ -4,7 +4,8 @@
 
 ### For whoever runs it
 
-- `@lazurio/module-kit` v0.10.0 instead of v0.7.0. On an Application host the
+- The stack profile release `app-data@2027.06` (with the changes of 2027.05):
+  `@lazurio/module-kit` v0.10.0 instead of v0.7.0. On an Application host the
   App listens on the unix socket the host names
   (`LAZURIO_RUNTIME_LISTENER_APP_SOCKET`), which only its own account and root
   reach and only the gateway connects to; in an Environment it listens on host

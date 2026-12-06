@@ -171,7 +171,7 @@ change. A third language is a third string in every pair and a third start in
 
 ## Stack profile releases
 
-The template follows the stack profile [`app-data@2027.04`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
+The template follows the stack profile [`app-data@2027.06`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
 exact versions of Bun, TypeScript, Vite, React, Biome, Zod, repository-db and
 module-kit (see `app/v3/package.json`). A **stack profile release** moves
 those versions together: one template release that updates `packageManager`,
