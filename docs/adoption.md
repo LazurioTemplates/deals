@@ -316,11 +316,11 @@ set the Organization's identity:
   and run `bun install` (commit `bun.lock`); otherwise keep
   `github:LazurioTemplates/design-system#v3.1.0` and tell the person the App
   shows the example brand until they have their own. In the personal space
-  keep the public `github:LazurioTemplates/design-system#v3.1.0` pin: the
-  pin accepts only a repository named `design-system`, a personal design
-  system cannot take that name (`lazurio module create` keeps it for an
-  Organization's root, Lazurio/LazurioPlatform#1436), and adopting one into
-  the personal space is not qualified yet. A private
+  the same holds with the person's own design system, adopted as the module
+  `brand` (`design-system` is kept for an Organization's root,
+  Lazurio/LazurioPlatform#1436) and released: change the dependency to
+  `"design-system": "git+ssh://git@github.com/<login>/brand.git#v<version>"`;
+  until then keep the public pin. A private
   design system may not install in the Module's CI
   (Lazurio/LazurioPlatform#915): when the CI fails at `bun install` for
   it, say so in the pull request and run `bun run check` on the

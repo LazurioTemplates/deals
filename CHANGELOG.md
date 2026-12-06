@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### For whoever adopts it
+
+- In a personal space Deals can use the person's own design system,
+  adopted as the module `brand` (LazurioPlatform root decision 0261): the
+  pin `git+ssh://git@github.com/<login>/brand.git#v<version>` passes the
+  Module's design system test like an Organization's
+  `<Org>/design-system.git`; `docs/adoption.md` says when to switch to it.
+
 ## 0.7.0 — 2026-12-06
 
 ### For whoever adopts it
