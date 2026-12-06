@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### For whoever adopts it
+
+- Deals can be adopted into a person's personal space as well as into an
+  Organization (root decision 0261 of LazurioPlatform). It is one procedure
+  in `docs/adoption.md`; in the personal space the person founds the module
+  alone with `lazurio module create personalspace/deals --stack vite-react
+  --data`, both repositories are private repositories of their own account,
+  there are no Teams and no approvals by others, and it never runs in
+  production. Nothing changes for an Organization's adoption or for a copy
+  already adopted.
+
 ## 0.6.0 — 2026-12-04
 
 People who take Deals are guided through making it their own.

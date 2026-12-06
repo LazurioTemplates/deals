@@ -1,7 +1,8 @@
-# Adopting Deals into an Organization
+# Adopting Deals into an Organization or a personal space
 
 This is the procedure an agent follows when a person chooses "Přidat do
-Organizace" for Deals in the Lazurio Marketplace, or asks for it in Chat. It
+Organizace" or "Přidat do osobního prostoru" for Deals in the Lazurio
+Marketplace, or asks for it in Chat. It
 follows LazurioPlatform
 [`docs/marketplace.md`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/marketplace.md)
 and the [Module Standard](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/module-standard.md).
@@ -16,6 +17,18 @@ Deals 0.1.x takes 0.2.0 as an update, not as an adoption: see "Taking 0.2.0"
 at the end. When the brief does not name the
 language, take the person's (the `locale` of the Folder's profile, the
 language you speak with them); when it does not name the start, ask.
+
+The target is an **Organization** or the **personal space** of the person
+(their Personalspace, root decision
+[0261](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/decision-register.md)),
+for example a freelancer's or a small business's own pipeline before it
+grows into an Organization. It is one procedure: the steps below hold for
+both, and a paragraph **In the personal space** says where the personal
+space differs. It differs only in who acts, who owns the repositories and
+what runs: the person founds the module alone, both repositories are private
+repositories of their own GitHub account, there are no Teams and no
+approvals by others, and the App runs only in the person's Environment,
+never in production.
 
 **Nothing is merged, published, granted, started or sent without the
 person's explicit instruction.** The agent prepares pull requests and
@@ -33,6 +46,12 @@ Do all of this live, before showing a plan.
    prepare a request for an Owner
    (`gh api --paginate "orgs/<Org>/members?role=admin" --jq '.[].login'`): an issue in
    the Organization's root repository with the plan below, assigned to them.
+
+   **In the personal space** the person founds it alone: `lazurio module list
+   personalspace --json` lists the personal space without a reason only when
+   this Environment's GitHub account holds it. Anything else (no personal
+   space here, or another account's) stops the adoption; never adopt into
+   someone else's personal space.
 2. **The release.** Compare it with the brief. Releases are annotated tags,
    so ask for the commit the tag points to, its peeled ref:
    `git ls-remote https://github.com/LazurioTemplates/deals 'refs/tags/<tag>^{}'`
@@ -42,6 +61,9 @@ Do all of this live, before showing a plan.
 3. **Name collision.** The slug is `deals`. Look in the Organization's
    `modules.manifest.json` for a slot with that slug or path, and on GitHub for
    `<Org>/deals` and `<Org>/deals-data`.
+   **In the personal space** look in `lazurio module list personalspace
+   --json` and on GitHub for `<login>/deals` and `<login>/deals-data`; the
+   cases below hold the same.
    - Nothing there: go on with the slug `deals`.
    - The Organization already runs Deals (an adoption of this template): this
      is not a new adoption. Take the release as an update
@@ -74,9 +96,21 @@ Do all of this live, before showing a plan.
      forecast) by its own pull requests, and this adoption ends here.
 
    Go on only with their answer; without one, adopt nothing.
+   **In the personal space** read the person's own modules the same way
+   (`lazurio module list personalspace --json`) and their repositories
+   (`gh repo list <login> --limit 1000 --json name,description`), and ask
+   the same question. A CRM the person keeps outside Lazurio (a spreadsheet,
+   another service) is the same case: moving its data in is a plan of its
+   own, with a field mapping the person checks and nothing lost silently,
+   and the old one stays until the person says the new one runs.
 5. **Compatibility.** The Organization's Environments run a LazurioPlatform
    release that knows `start_script` and `build_output` (v0.1.11 or newer);
-   Bun 1.4.4 is fetched by Lazurio when missing.
+   Bun 1.4.4 is fetched by Lazurio when missing. **In the personal space**
+   the Environment's LazurioPlatform must also provide a personal module's
+   data at its start (Lazurio/LazurioPlatform#1442); `lazurio --version` and
+   its release notes say whether it does. Without it the data repository is
+   cloned only once, when the module is created, and not again after a
+   restoration.
 6. **Teams the command accepts.** `lazurio module create` takes a Team only
    when the root's `lazurio.organization.json` declares it (`teams[].slug`,
    otherwise `unknown_team`), GitHub has a Team under the slug its
@@ -98,6 +132,7 @@ Do all of this live, before showing a plan.
    stop before the plan and tell the person which Team is missing or bound
    to another id: an Owner creates the Team or corrects the binding in the
    root; this adoption changes neither.
+   **In the personal space** there are no Teams: skip this step.
 7. **Who approves the pull requests.** The adoption ends with three pull
    requests and the person merges them: the root's slot (into the root's
    default branch), the Module (into `main` of the new `<Org>/<slug>`) and
@@ -153,6 +188,11 @@ Do all of this live, before showing a plan.
    and never propose a bypass, an exception in the rules or merging without
    the review.
 
+   **In the personal space** the three pull requests go into the person's
+   own repositories (the Personalspace `<login>/<login>_GEN3`, `<login>/deals`
+   and `<login>/deals-data`) and the person merges them; read only what
+   GitHub enforces there and what the Personalspace's own `AGENTS.md` asks.
+
 ## 2. Show the plan and wait for confirmation
 
 Show the person, in their language and in a few lines:
@@ -162,7 +202,8 @@ Show the person, in their language and in a few lines:
 - the release (version, tag, commit) and that its code runs in the
   Organization's Environments (`bun install`, the tests, the App);
 - the two private repositories that will be created: `<Org>/<slug>` and
-  `<Org>/<slug>-data`;
+  `<Org>/<slug>-data`, in the personal space `<login>/deals` and
+  `<login>/deals-data`, private to the person;
 - the Teams that get access, chosen with the person from those step 1.6
   found both declared and on GitHub, never guessed;
 - per pull request (root, Module, data) what approval it requires and who
@@ -199,6 +240,22 @@ repository `<slug>-data` on branch `v3` (initialised by `repository-db init`),
 and declares both slots in the root worktree. The root's pull request is the
 person's to merge.
 
+**In the personal space**, from a task worktree of the Personalspace
+(`personalspace/<login>_GEN3/.worktrees/<task>`, on a branch other than
+`main`):
+
+```bash
+lazurio module create personalspace/deals --stack vite-react --data --dry-run
+lazurio module create personalspace/deals --stack vite-react --data --confirm <plan>
+```
+
+It creates `<login>/deals` and `<login>/deals-data` (branch `v3`) as private
+repositories of the person's account and declares both slots in the task
+worktree's `modules.manifest.json`. Commit that file there, push the branch
+and open the pull request into `<login>/<login>_GEN3`, as the command's steps
+say; merging it is the person's. Lazurio provides the module's data at its
+start only once the slot is in the Personalspace's `main`.
+
 ## 4. Merge the release into the Module
 
 In a worktree of the new Module, on a branch:
@@ -209,7 +266,11 @@ test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "<commit>"
 git merge --allow-unrelated-histories --no-ff --no-commit <commit>
 ```
 
-The template's tree wins everywhere except the Organization's identity:
+The template's tree wins everywhere except the Organization's identity. **In
+the personal space** the identity is what the scaffold wrote: `company` is
+the person's login, the runtime `id` is `personalspace-deals-v3` and the port
+lease is from the personal range; keep it exactly, so that the Module never
+names its place anywhere else:
 
 | File | Keep from the scaffold | Take from the template |
 | --- | --- | --- |
@@ -238,16 +299,22 @@ set the Organization's identity:
 
 - `app/v3/config/data-repository.json`: the `remote` of `<Org>/<slug>-data`
   exactly as `db/repository-db.yaml` names it, `branch: v3`;
-- `app/v3/src/instance/brand.ts`: the Organization's display name;
+- `app/v3/src/instance/brand.ts`: the Organization's display name; in the
+  personal space the name the person chooses (their own name, or the name of
+  their business);
 - `AGENTS.md`, section "This Organization's copy": who reviews, where its data
   lives, its own sales rules (who owns which deals, the first stage, when a
-  deal counts as lost), so the skills follow them;
+  deal counts as lost), so the skills follow them; in the personal space
+  "This personal copy", with the same sales rules, whose it is, and that it
+  moves into an Organization only by an explicit move the person decides;
 - the design system: when the Organization has adopted and released its own
   design system, change the dependency in `app/v3/package.json` to
   `"design-system": "git+ssh://git@github.com/<Org>/design-system.git#v<version>"`
   and run `bun install` (commit `bun.lock`); otherwise keep
   `github:LazurioTemplates/design-system#v3.1.0` and tell the person the App
-  shows the example brand until they have their own. A private
+  shows the example brand until they have their own. In the personal space
+  the same holds with the person's own design system, `<login>/<slug>`, once
+  they adopted and released one. A private
   design system may not install in the Module's CI
   (Lazurio/LazurioPlatform#915): when the CI fails at `bun install` for
   it, say so in the pull request and run `bun run check` on the
@@ -309,6 +376,13 @@ In a worktree of `<Org>/<slug>-data`, on a branch from `v3`:
   (Přehled Organizace) of Lazurio. The Marketplace has no access list of its
   own. Change access only on the person's instruction.
 
+**In the personal space:** `lazurio module start personalspace/deals`, and
+the same check of the main path; publishing the draft is a Publication into
+the person's own data repository, again only on their instruction. There is
+no access step: nobody but the person reaches the personal space, and it has
+no production. Sharing the deals with other people means moving the Module
+into an Organization, a step of its own the person decides.
+
 ## Handoff
 
 Tell the person, with links: the root pull request (slots), the Module pull
@@ -316,7 +390,9 @@ request, the data pull request, what each waits for and who decides it, the
 last step that stays open until they do it, the access of Teams in Přehled
 Organizace (section 6), the
 settings still left as the start had them, and any request prepared for
-someone with more rights.
+someone with more rights. In the personal space the first is the
+Personalspace's pull request, all three are the person's, and there is no
+access step.
 
 ### Getting started with the person
 
