@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0 — 2026-12-06
+
 ### For whoever runs it
 
 - The stack profile release `app-data@2027.06` (with the changes of 2027.05):
