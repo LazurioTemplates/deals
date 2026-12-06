@@ -1,5 +1,5 @@
 /**
- * The two ways a Module may depend on its design system (LazurioTemplates/
+ * The three ways a Module may depend on its design system (LazurioTemplates/
  * design-system, docs/adoption.md "Adding it to a module"), always at a
  * released tag:
  *
