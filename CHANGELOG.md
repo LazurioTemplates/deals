@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-06
+
 ### For whoever adopts it
 
 - Deals can be adopted into a person's personal space as well as into an
