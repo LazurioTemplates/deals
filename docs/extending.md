@@ -190,6 +190,12 @@ Lazurio's shell and `<lazurio-buddy version="dev">`; Lazurio removes the
 variable from every run it starts, so STAGING, production and the build in
 `dist/` get nothing.
 
+`@lazurio/module-kit` v0.10.0 (from v0.9.0 on): on an Application host the
+App listens on the unix socket the host names
+(`LAZURIO_RUNTIME_LISTENER_APP_SOCKET`), through `serveOptions` in
+`app/v3/src/server/serve.ts`, and in an Environment on host and port as
+before. `tests/start.test.ts` starts it both ways.
+
 When `@lazurio/repository-db` words its Draft & Publish card in English
 ([Lazurio/repository-db#40](https://github.com/Lazurio/repository-db/issues/40)),
 the App's own card (`app/v3/src/ui/components/DraftCard.tsx`) returns to the

@@ -15,7 +15,9 @@ on this repository. Do not open a public issue for it.
   never fetches, pulls or publishes either.
 - **Writes come only from the App itself.** Every writing API request must be
   `application/json` and carry an `Origin` of the App's own listener (loopback
-  or the hosted origin Lazurio passes). A foreign `Host` is refused.
+  when it listens on a port, or the hosted origin Lazurio passes). A foreign
+  `Host` is refused. In production a request that did not come through the
+  gateway, such as one to the loopback or the socket, has no role (403).
 - **The App serves one data repository.** The sync host refuses a checkout
   whose configuration names another remote or branch, or whose real path lies
   outside the Module (`boundary_violation`).
