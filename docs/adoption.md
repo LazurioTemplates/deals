@@ -63,7 +63,8 @@ Do all of this live, before showing a plan.
    `<Org>/deals` and `<Org>/deals-data`.
    **In the personal space** look in `lazurio module list personalspace
    --json` and on GitHub for `<login>/deals` and `<login>/deals-data`; the
-   cases below hold the same.
+   cases below hold the same, and a slug agreed with the person is used for
+   `<slug>` below, everywhere the personal space names it.
    - Nothing there: go on with the slug `deals`.
    - The Organization already runs Deals (an adoption of this template): this
      is not a new adoption. Take the release as an update
@@ -189,8 +190,8 @@ Do all of this live, before showing a plan.
    the review.
 
    **In the personal space** the three pull requests go into the person's
-   own repositories (the Personalspace `<login>/<login>_GEN3`, `<login>/deals`
-   and `<login>/deals-data`) and the person merges them; read only what
+   own repositories (the Personalspace `<login>/<login>_GEN3`, `<login>/<slug>`
+   and `<login>/<slug>-data`) and the person merges them; read only what
    GitHub enforces there and what the Personalspace's own `AGENTS.md` asks.
 
 ## 2. Show the plan and wait for confirmation
@@ -202,8 +203,8 @@ Show the person, in their language and in a few lines:
 - the release (version, tag, commit) and that its code runs in the
   Organization's Environments (`bun install`, the tests, the App);
 - the two private repositories that will be created: `<Org>/<slug>` and
-  `<Org>/<slug>-data`, in the personal space `<login>/deals` and
-  `<login>/deals-data`, private to the person;
+  `<Org>/<slug>-data`, in the personal space `<login>/<slug>` and
+  `<login>/<slug>-data`, private to the person;
 - the Teams that get access, chosen with the person from those step 1.6
   found both declared and on GitHub, never guessed;
 - per pull request (root, Module, data) what approval it requires and who
@@ -245,11 +246,12 @@ person's to merge.
 `main`):
 
 ```bash
-lazurio module create personalspace/deals --stack vite-react --data --dry-run
-lazurio module create personalspace/deals --stack vite-react --data --confirm <plan>
+lazurio module create personalspace/<slug> --stack vite-react --data --dry-run
+lazurio module create personalspace/<slug> --stack vite-react --data --confirm <plan>
 ```
 
-It creates `<login>/deals` and `<login>/deals-data` (branch `v3`) as private
+`<slug>` is `deals`, or the slug agreed in step 3. It creates `<login>/<slug>`
+and `<login>/<slug>-data` (branch `v3`) as private
 repositories of the person's account and declares both slots in the task
 worktree's `modules.manifest.json`. Commit that file there, push the branch
 and open the pull request into `<login>/<login>_GEN3`, as the command's steps
@@ -268,7 +270,7 @@ git merge --allow-unrelated-histories --no-ff --no-commit <commit>
 
 The template's tree wins everywhere except the Organization's identity. **In
 the personal space** the identity is what the scaffold wrote: `company` is
-the person's login, the runtime `id` is `personalspace-deals-v3` and the port
+the person's login, the runtime `id` is `personalspace-<slug>-v3` and the port
 lease is from the personal range; keep it exactly, so that the Module never
 names its place anywhere else:
 
@@ -305,8 +307,9 @@ set the Organization's identity:
 - `AGENTS.md`, section "This Organization's copy": who reviews, where its data
   lives, its own sales rules (who owns which deals, the first stage, when a
   deal counts as lost), so the skills follow them; in the personal space
-  "This personal copy", with the same sales rules, whose it is, and that it
-  moves into an Organization only by an explicit move the person decides;
+  "This personal copy", with the same sales rules, whose it is, and that
+  moving it into an Organization is planned but not built yet (root decision
+  0261), so nothing moves and no move is promised;
 - the design system: when the Organization has adopted and released its own
   design system, change the dependency in `app/v3/package.json` to
   `"design-system": "git+ssh://git@github.com/<Org>/design-system.git#v<version>"`
@@ -376,12 +379,16 @@ In a worktree of `<Org>/<slug>-data`, on a branch from `v3`:
   (Přehled Organizace) of Lazurio. The Marketplace has no access list of its
   own. Change access only on the person's instruction.
 
-**In the personal space:** `lazurio module start personalspace/deals`, and
+**In the personal space:** `lazurio module start personalspace/<slug>`, and
 the same check of the main path; publishing the draft is a Publication into
 the person's own data repository, again only on their instruction. There is
 no access step: nobody but the person reaches the personal space, and it has
-no production. Sharing the deals with other people means moving the Module
-into an Organization, a step of its own the person decides.
+no production. Deals shared with other people belong in an Organization.
+Moving a personal Module into an Organization is planned (root decision
+0261, target February 2027) but not built yet: until it is, nothing moves
+from the personal space into an Organization, and the agent promises no
+move. Today the person would adopt the template in the Organization as well,
+beside their personal copy.
 
 ## Handoff
 
