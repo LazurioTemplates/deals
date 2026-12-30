@@ -76,7 +76,7 @@ the Organization writes in; both starts ship in both languages.
 | | |
 | --- | --- |
 | App generation | `app/v3`: data in [repository-db](https://github.com/Lazurio/repository-db) |
-| Stack profile | [`app-data@2027.06`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data): Bun 1.4.4, TypeScript 7.0.2, Vite 8.3.5, React 19.3.1, Biome 2.6.4, Zod 4.6.7, `@lazurio/repository-db` v3.4.0, `@lazurio/module-kit` v0.10.0, exact versions only |
+| Stack profile | [`app-data@2027.06`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data): TypeScript 7.0.2, Vite 8.3.5, React 19.3.1, Biome 2.6.4, Zod 4.6.7, `@lazurio/repository-db` v3.4.0, `@lazurio/module-kit` v0.10.0, exact versions only; Bun as `packageManager` pins it |
 | Data | the Organization's own repository `deals-data`, branch `v3`, checked out as `db/` |
 | Shape of the data | Zod schemas in `app/v3/src/domain/`; the JSON Schemas of the data repository are generated from them |
 | Look of the App | the package `design-system`: [LazurioTemplates/design-system](https://github.com/LazurioTemplates/design-system) v3.1.0, a dependency on its released tag; the Organization's own design system replaces it by one line |
@@ -140,8 +140,8 @@ The Marketplace screenshots come from it.
 | `migrate` | `bun run migrate <data directory> [--lang cs\|en] [--write]`: takes 0.1.x data to 0.2.0 ([`docs/data.md`](docs/data.md)) |
 | `build` | the client build of the built version (`dist/`) |
 
-CI runs `bun run check` and `bun run build` on Linux, the same check on
-Windows, and `lazurio module readiness`, which must say `ready-for-live`.
+CI runs `bun run check`, `bun run build` and `lazurio module readiness`, which
+must say `ready-for-live`, on Linux.
 
 ## Adopt it
 

@@ -12,7 +12,7 @@ const MODULE_ROOT = resolve(APP, "..", "..");
 
 const COMMIT = "05bc729581bd1aa1060b73fe8e03b3c38a56dcd3";
 const peers = `{ "peerDependencies": { "astro": "7.4.5", "react": "19.3.1" }, "optionalPeers": ["astro", "react"] }`;
-/** A bun.lock as Bun 1.4.4 writes it for a dependency spec and its locked entry. */
+/** A bun.lock as Bun writes it for a dependency spec and its locked entry. */
 const lockFor = (spec: string, entry: string) =>
   `{\n  "workspaces": {\n    "": {\n      "dependencies": {\n        "design-system": "${spec}",\n      },\n    },\n  },\n  "packages": {\n    "design-system": [${entry}],\n  }\n}\n`;
 const templateSpec = "github:LazurioTemplates/design-system#v2.2.0";

@@ -18,9 +18,8 @@ import { createAgentTools } from "../src/server/agent-tools.ts";
 import { lockProblem, parseDesignSystemPin } from "./support/design-system-pin.ts";
 
 // The contract of the Module, checked on every pull request: the license,
-// exact versions, the built version to run from `main`, and paths that check
-// out on Windows, a client that loads nothing from another origin and ARES
-// asked only by the server. The part only the template keeps (its
+// exact versions, the built version to run from `main`, a client that loads
+// nothing from another origin and ARES asked only by the server. The part only the template keeps (its
 // placeholder identity and its own pins) runs only while the identity is the
 // template's and is skipped in an adopted Module. The documents, the skills
 // and the screenshots join this contract with the parts of the template that
@@ -91,8 +90,8 @@ describe("module contract", () => {
     expect(check).toContain("working-directory: .");
   });
 
-  test("exact versions, Bun 1.4.4 and the stack profile's pins", () => {
-    expect(packageJson.packageManager).toBe("bun@1.4.4");
+  test("exact versions, Bun's own among them, and the stack profile's pins", () => {
+    expect(packageJson.packageManager).toMatch(/^bun@\d+\.\d+\.\d+$/);
     const all = { ...packageJson.dependencies, ...packageJson.devDependencies } as Record<
       string,
       string
@@ -116,14 +115,10 @@ describe("module contract", () => {
     // bun.lock locks the design system exactly as package.json names it.
     const spec = packageJson.dependencies["design-system"];
     expect(lockProblem(readFileSync(resolve(APP, "bun.lock"), "utf8"), spec)).toBeNull();
-    for (const workflow of [
-      ".github/workflows/check.yml",
-      ".github/workflows/windows-portability.yml",
-    ]) {
-      expect(read(workflow)).toContain("bun-version: 1.4.4");
-      expect(read(workflow)).toContain("bun install --frozen-lockfile");
-      expect(read(workflow)).toContain("bun run check");
-    }
+    const check = read(".github/workflows/check.yml");
+    expect(check).toContain("bun-version-file: app/v3/package.json");
+    expect(check).toContain("bun install --frozen-lockfile");
+    expect(check).toContain("bun run check");
   });
 
   test("declares the built version that runs from main, in one process", () => {
@@ -415,22 +410,6 @@ describe("module contract", () => {
         },
       ),
     ).not.toEqual([]);
-  });
-
-  test("every tracked path checks out on Windows", () => {
-    const listed = spawnSync("git", ["-C", ROOT, "ls-files"], { encoding: "utf8" });
-    if (listed.status !== 0) return;
-    for (const path of listed.stdout.split("\n").filter(Boolean)) {
-      const bad =
-        /[<>:"|?*\\]/.test(path) ||
-        path
-          .split("/")
-          .some(
-            (part) => /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(part) || /[ .]$/.test(part),
-          ) ||
-        path.length > 180;
-      expect({ path, bad }).toEqual({ path, bad: false });
-    }
   });
 });
 

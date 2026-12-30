@@ -106,7 +106,7 @@ Do all of this live, before showing a plan.
    and the old one stays until the person says the new one runs.
 5. **Compatibility.** The Organization's Environments run a LazurioPlatform
    release that knows `start_script` and `build_output` (v0.1.11 or newer);
-   Bun 1.4.4 is fetched by Lazurio when missing. **In the personal space**
+   Lazurio provides Bun. **In the personal space**
    the Environment's LazurioPlatform must also provide a personal module's
    data at its start (Lazurio/LazurioPlatform#1442); `lazurio --version` and
    its release notes say whether it does. Without it the data repository is
@@ -349,7 +349,8 @@ Push the branch and open a pull request in the Module. Do not merge it.
 In a worktree of `<Org>/<slug>-data`, on a branch from `v3`:
 
 - copy `templates/data-repo/` of the release: `schemas/`, `scripts/`,
-  `.github/`, `.gitignore`, `README.md` and `AGENTS.md`;
+  `.github/`, `package.json` (the Bun its CI uses), `.gitignore`, `README.md`
+  and `AGENTS.md`;
 - in `repository-db.yaml` keep `app` and `data_repo` as `lazurio module
   create` wrote them and take `schema`, `layout`, `generated_manifest` and
   `validate` from the template;

@@ -307,6 +307,7 @@ and the data repository's validator. How an Organization takes it is in
 | `schemas/*.schema.json` | generated, one per collection; never edited there |
 | `scripts/validate.ts` | the dependency-free validator repository-db runs before every publish |
 | `.github/workflows/validate.yml` | the same validator in CI |
+| `package.json` | only the version of Bun that CI job uses; no dependencies |
 | `AGENTS.md`, `README.md` | the rules and the map of the data repository |
 
 The records of a start come from `app/v3/seed/<cs|en>/<empty|sample>/`, laid

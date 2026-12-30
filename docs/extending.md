@@ -171,16 +171,22 @@ change. A third language is a third string in every pair and a third start in
 
 ## Stack profile releases
 
-The template follows the stack profile [`app-data@2027.06`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
-exact versions of Bun, TypeScript, Vite, React, Biome, Zod, repository-db and
+The template follows the stack profile
+[`app-data@2027.06`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
+exact versions of TypeScript, Vite, React, Biome, Zod, repository-db and
 module-kit (see `app/v3/package.json`). A **stack profile release** moves
-those versions together: one template release that updates `packageManager`,
-the exact versions, `bun.lock`, the CI's Bun and, if the formatter changed,
-reformats once. Organizations take it by merging its tag like any other
-release. Between profile releases only patch versions with a security fix
-change. CI installs a pinned Lazurio CLI (`LAZURIO_VERSION` in
-`.github/workflows/check.yml`) for `lazurio module readiness`; a newer one is
-a change of that pin in a pull request of its own.
+those versions together: one template release that updates the exact versions,
+`bun.lock` and, if the formatter changed, reformats once. Organizations take
+it by merging its tag like any other release. Between profile releases only
+patch versions with a security fix change. CI installs a pinned Lazurio CLI
+(`LAZURIO_VERSION` in `.github/workflows/check.yml`) for `lazurio module
+readiness`; a newer one is a change of that pin in a pull request of its own.
+
+Bun moves on its own, not with a profile release: `packageManager` in
+`app/v3/package.json` is its version, with `@types/bun` at the same one, and
+the CI reads it from there. The data repository is a repository of its own, so
+it has its own `packageManager` in `templates/data-repo/package.json`, which
+its CI reads. Move both together.
 
 Release 2027.04 adds the DEV frame of `@lazurio/module-kit` v0.7.0:
 `app/v3/bunfig.toml` registers `app/v3/src/dev-frame.ts` (`bunDevFramePlugin`) for
