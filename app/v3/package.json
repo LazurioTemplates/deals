@@ -1,7 +1,7 @@
 {
   "name": "deals-app-v3",
   "private": true,
-  "version": "0.8.1",
+  "version": "0.9.0",
   "type": "module",
   "packageManager": "bun@1.5.0",
   "scripts": {

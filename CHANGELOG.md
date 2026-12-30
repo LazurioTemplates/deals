@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.0 — 2026-12-30
+
 ### For whoever runs it
 
 - **The data repository** takes two changed files,
@@ -21,10 +23,10 @@
 - **A quote already sent stays as it was sent.** A sent or approved quote
   could be edited in place, a superseded or cancelled one rewritten through
   the API and the tool `save_quote`, and any of them turned back into a draft
-  in the list of quotes; all of it is refused now. Its print followed later changes of the supplier in Settings
-  and of the contact; a quote that is no longer a draft now holds a copy of
-  both (`supplier`, `contact`). One sent before this release gets its copy
-  with its next save or change of status.
+  in the list of quotes; all of it is refused now. Its print followed later
+  changes of the supplier in Settings and of the contact; a quote that is no
+  longer a draft now holds a copy of both (`supplier`, `contact`). One sent
+  before this release gets its copy with its next save or change of status.
 - Saving a quote no longer moves it to another deal or changes its status:
   the first left the old deal naming a quote it did not have, the second an
   approved quote without its day and without the deal following it.
