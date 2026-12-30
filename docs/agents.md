@@ -135,7 +135,7 @@ your entry and role and whether you may change data.
   `invalid_input`); a line the person priced goes in with `save_quote`. While
   a deal has a quote with lines, its value follows its primary quote: the
   one `primary_quote_id` names, else the approved one, else the newest live
-  revision. `set_quote_status` records `active` (sent) and `approved` only
+  one; of each quote number only the latest live revision counts. `set_quote_status` records `active` (sent) and `approved` only
   when the person says so; the tools send nothing to a customer.
 - **ARES is no tool.** The App's page looks a company up in ARES through its
   server when the Organization turned it on; an agent that needs it uses the

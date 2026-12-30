@@ -332,8 +332,9 @@ export function offeredContent(value: Quote): unknown {
 /**
  * The quote a deal's value follows: the one the deal names, else its
  * approved one, else its newest live one; `undefined` when no quote offers
- * anything any more, so the deal has its own value. Of one quote number the
- * highest revision counts, whatever dates its revisions have.
+ * anything any more, so the deal has its own value. Of one quote number only
+ * the highest live revision counts, whatever dates its revisions have and
+ * even when an earlier one was approved.
  */
 export function primaryQuote(
   deal: { id: string; primaryQuoteId?: string | undefined },
@@ -345,8 +346,8 @@ export function primaryQuote(
     ? own.find((entry) => entry.id === deal.primaryQuoteId)
     : undefined;
   if (named) return named;
-  const approved = latestRevisions(own.filter((entry) => entry.status === "approved"));
-  return approved[0] ?? latestRevisions(own.filter((entry) => isLive(entry.status)))[0];
+  const latest = latestRevisions(own.filter((entry) => isLive(entry.status)));
+  return latest.find((entry) => entry.status === "approved") ?? latest[0];
 }
 
 /**

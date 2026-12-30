@@ -170,11 +170,17 @@ describe("the quote a deal follows", () => {
     expect(primaryQuote(deal("D-2026-0002", "Q-2026-0002-r1"), sample.quotes)?.id).toBe(
       "Q-2026-0001-r2",
     );
-    // An older approved quote wins over a newer draft.
-    const approved = sample.quotes.map((entry) =>
-      entry.id === "Q-2026-0001-r1" ? { ...entry, status: "approved" as const } : entry,
+    // An older approved quote wins over a newer draft of another number.
+    const draft = {
+      ...newQuote("Q-2026-0009-r1"),
+      dealId: "D-2026-0002",
+      issuedOn: "2026-12-30",
+    };
+    const approved = [...sample.quotes, draft].map((entry) =>
+      entry.id === "Q-2026-0001-r2" ? { ...entry, status: "approved" as const } : entry,
     );
-    expect(primaryQuote(deal("D-2026-0002"), approved)?.id).toBe("Q-2026-0001-r1");
+    expect(primaryQuote(deal("D-2026-0002"), [...sample.quotes, draft])?.id).toBe(draft.id);
+    expect(primaryQuote(deal("D-2026-0002"), approved)?.id).toBe("Q-2026-0001-r2");
     // Nothing live: no quote sets the value any more.
     const cancelled = sample.quotes.map((entry) =>
       entry.dealId === "D-2026-0002" ? { ...entry, status: "cancelled" as const } : entry,
@@ -196,6 +202,15 @@ describe("the quote a deal follows", () => {
     expect(primaryQuote(of, [first, second])?.id).toBe(second.id);
     const approved = [first, second].map((entry) => ({ ...entry, status: "approved" as const }));
     expect(primaryQuote(of, approved)?.id).toBe(second.id);
+    // Also over an approved earlier revision, while the later one is a draft or sent.
+    for (const status of ["draft", "active"] as const) {
+      const mixed = [
+        { ...first, status: "approved" as const },
+        { ...second, status, lines: second.lines.map((line) => ({ ...line, quantity: 7 })) },
+      ];
+      expect(primaryQuote(of, mixed)?.id).toBe(second.id);
+      expect(valueFromQuotes(of, mixed)).toBe(quoteTotals(mixed[1] as Quote).subtotal);
+    }
     // A cancelled revision leaves the one before it.
     expect(primaryQuote(of, [first, { ...second, status: "cancelled" }])?.id).toBe(first.id);
     // Between two quotes the later one counts.

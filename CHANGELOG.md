@@ -28,8 +28,8 @@
 - Saving a quote no longer moves it to another deal or changes its status:
   the first left the old deal naming a quote it did not have, the second an
   approved quote without its day and without the deal following it.
-- The new revision of a quote sets the deal's value even with an earlier issue
-  date than the one before it.
+- The new revision of a quote sets the deal's value even when its issue date is
+  earlier than that of the one before it, or the one before it was approved.
 - An amount whose mark does not part thousands is refused: `1,5` in English
   was read as 15.00 and `12,34` as 1,234.00, in a quote and in an import.
 - The note of a month changed by somebody else during its editing is no longer
