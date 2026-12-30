@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createMemoryStore } from "../src/data/memory-store.ts";
 import { icoCheckDigit } from "../src/domain/company.ts";
 import { parseCsv } from "../src/domain/csv.ts";
+import { checkRulesLocalized } from "../src/domain/rules.ts";
 import { createApi } from "../src/server/api.ts";
 import {
   guessMapping,
@@ -257,6 +258,125 @@ describe("planning an import", () => {
     expect(plan.changes[0]).toMatchObject({
       value: { stageId: "lost", lossReasonId: "price", closedAt: "2026-11-02" },
     });
+  });
+});
+
+describe("a refused row", () => {
+  const sample = sampleData("cs");
+  // More than the most an amount may be: only the record's schema refuses it.
+  const tooMuch = "2000000000000";
+  const header = "Deal Name,Company,Amount,Deal owner";
+
+  test("leaves no company and no salesperson behind", () => {
+    const plan = planImport(
+      sample,
+      sample.settings,
+      input("deals", `${header}\nObří,Nová s.r.o.,${tooMuch},Nový Obchodník`, {
+        createCompanies: true,
+      }),
+      TODAY,
+    );
+    expect(plan.rows[0]?.skipped).toBe(true);
+    expect(plan.rows[0]?.errors[0]?.en).toBe("An invalid value of value.");
+    expect(plan.rows[0]?.creates).toEqual([]);
+    expect(plan.changes).toEqual([]);
+    expect(plan.created).toEqual({ companies: 0, contacts: 0, deals: 0, salespeople: 0 });
+  });
+
+  test("does not take what a valid row needs, before it or after it", () => {
+    const plan = planImport(
+      sample,
+      sample.settings,
+      input(
+        "deals",
+        [
+          header,
+          "Dřív,První s.r.o.,100,První Obchodník",
+          `Obří,První s.r.o.,${tooMuch},Druhý Obchodník`,
+          `Obří 2,Druhá s.r.o.,${tooMuch},První Obchodník`,
+          "Potom,Druhá s.r.o.,200,Druhý Obchodník",
+        ].join("\n"),
+        { createCompanies: true },
+      ),
+      TODAY,
+    );
+    expect(plan.rows.map((row) => row.skipped)).toEqual([false, true, true, false]);
+    expect(plan.rows.map((row) => row.creates.map((entry) => entry.name))).toEqual([
+      ["První Obchodník", "První s.r.o.", "Dřív"],
+      [],
+      [],
+      ["Druhý Obchodník", "Druhá s.r.o.", "Potom"],
+    ]);
+    expect(plan.created).toEqual({ companies: 2, contacts: 0, deals: 2, salespeople: 2 });
+    // The ids go on without a gap, and each deal names its own company and person.
+    const deals = plan.changes.flatMap((change) =>
+      change.collection === "deals" && "value" in change ? [change.value] : [],
+    );
+    expect(deals).toMatchObject([
+      { title: "Dřív", companyId: "C-0007", ownerId: "S-0004" },
+      { title: "Potom", companyId: "C-0008", ownerId: "S-0005" },
+    ]);
+  });
+
+  test("writes a draft that agrees with the report", async () => {
+    const store = createMemoryStore(sampleData("cs"));
+    const report = await importRecords(
+      store,
+      input(
+        "deals",
+        [
+          header,
+          `Obří,Zbytečná s.r.o.,${tooMuch},Zbytečný Obchodník`,
+          "Potom,Druhá s.r.o.,200,Druhý Obchodník",
+        ].join("\n"),
+        { createCompanies: true },
+      ),
+      { today: TODAY, locale: "en" },
+    );
+    expect(report.created).toEqual({ companies: 1, contacts: 0, deals: 1, salespeople: 1 });
+    expect(report.skipped.map((row) => row.label)).toEqual(["Obří"]);
+    expect(report.records.map((record) => record.name).sort()).toEqual([
+      "Druhá s.r.o.",
+      "Druhý Obchodník",
+      "Potom",
+    ]);
+    expect((await store.draft("en")).records?.length).toBe(3);
+    const names = (await store.listCompanies()).map((entry) => entry.value.name);
+    expect(names).toContain("Druhá s.r.o.");
+    expect(names).not.toContain("Zbytečná s.r.o.");
+  });
+
+  test("stopped by a rule across records keeps only what another row needs", () => {
+    const plan = planImport(
+      sample,
+      sample.settings,
+      input(
+        "deals",
+        [
+          header,
+          "Stop,Společná s.r.o.,100,Jen Pro Stop",
+          "Potom,Společná s.r.o.,200,Jana Ukázková",
+        ].join("\n"),
+        { createCompanies: true },
+      ),
+      TODAY,
+      // A rule the checks of a row do not know.
+      (data, options) => [
+        ...checkRulesLocalized(data, options),
+        ...data.deals
+          .filter((deal) => deal.title === "Stop")
+          .map((deal) => ({
+            record: `deals/${deal.id}`,
+            severity: "error" as const,
+            code: "stopped",
+            message: { cs: "zastaveno", en: "stopped" },
+          })),
+      ],
+    );
+    expect(plan.rows.map((row) => row.skipped)).toEqual([true, false]);
+    expect(plan.rows[0]?.creates).toEqual([]);
+    expect(plan.rows[1]?.creates.map((entry) => entry.name)).toEqual(["Společná s.r.o.", "Potom"]);
+    expect(plan.created).toEqual({ companies: 1, contacts: 0, deals: 1, salespeople: 0 });
   });
 });
 

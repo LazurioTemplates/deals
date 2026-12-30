@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createMemoryStore } from "../src/data/memory-store.ts";
 import type { Deal } from "../src/domain/deal.ts";
+import { MAX_AMOUNT } from "../src/domain/money.ts";
+import type { Quote } from "../src/domain/quote.ts";
 import { createApi } from "../src/server/api.ts";
 import { type AresClient, createAres } from "../src/server/ares.ts";
 import { ARES_BODY, aresStub } from "./support/ares.ts";
@@ -555,6 +557,73 @@ describe("HTTP API of 0.2.0", () => {
       "quotes/Q-2026-0002-r1",
       "quotes/Q-2026-0002-r2",
     ]);
+  });
+
+  test("a superseded or cancelled quote keeps its content, only its status changes", async () => {
+    const { call } = setup();
+    type Saved = { value: Quote; revision: string };
+    const read = async (id: string) =>
+      (await call("GET", `/api/quotes/${id}`)).body as unknown as Saved;
+    const edit = (from: Saved, baseRevision = from.revision, patch: Partial<Quote> = {}) =>
+      call("PUT", `/api/quotes/${from.value.id}`, {
+        record: { ...from.value, title: "Přepsáno", ...patch },
+        baseRevision,
+      });
+    const opened = await read("Q-2026-0002-r1");
+    await call("POST", "/api/quotes/Q-2026-0002-r1/revise", {});
+    const superseded = await read("Q-2026-0002-r1");
+    expect(superseded.value.status).toBe("superseded");
+    const refused = await edit(superseded);
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe("quote_frozen");
+    // Nor by calling it a draft again in the same save.
+    expect((await edit(superseded, superseded.revision, { status: "draft" })).body.code).toBe(
+      "quote_frozen",
+    );
+    // An editor who opened it before it was superseded learns that it changed.
+    expect((await edit(opened)).body.code).toBe("record_changed");
+    expect(await read("Q-2026-0002-r1")).toEqual(superseded);
+
+    const second = await read("Q-2026-0002-r2");
+    await call("POST", "/api/quotes/Q-2026-0002-r2/status", {
+      status: "cancelled",
+      baseRevision: second.revision,
+    });
+    const cancelled = await read("Q-2026-0002-r2");
+    expect((await edit(cancelled)).body.code).toBe("quote_frozen");
+    // Its status opens it again, and then it can be edited.
+    const reopened = await call("POST", "/api/quotes/Q-2026-0002-r2/status", {
+      status: "draft",
+      baseRevision: cancelled.revision,
+    });
+    expect(reopened.status).toBe(200);
+    expect((await edit(await read("Q-2026-0002-r2"))).status).toBe(200);
+  });
+
+  test("a quote with an amount too large to count is refused with the line's field", async () => {
+    const { call } = setup();
+    const opened = (await call("GET", "/api/quotes/Q-2026-0002-r1")).body as unknown as {
+      value: Quote;
+      revision: string;
+    };
+    const line = opened.value.lines[0] as Quote["lines"][number];
+    const save = (lines: Quote["lines"]) =>
+      call("PUT", "/api/quotes/Q-2026-0002-r1", {
+        record: { ...opened.value, lines },
+        baseRevision: opened.revision,
+      });
+    const product = await save([{ ...line, quantity: 1_000_000, unitPrice: 10_000_000_000 }]);
+    expect(product.status).toBe(422);
+    expect(product.body).toMatchObject({
+      code: "invalid_record",
+      issues: [{ path: "lines.0.quantity" }],
+    });
+    const most = { ...line, quantity: 1, unitPrice: MAX_AMOUNT };
+    const sum = await save([most, { ...most, id: "l99" }]);
+    expect(sum.status).toBe(422);
+    expect(sum.body).toMatchObject({ code: "invalid_record", issues: [{ path: "lines" }] });
+    // Nothing was written, not even a draft.
+    expect(await call("GET", "/api/quotes/Q-2026-0002-r1")).toMatchObject({ body: opened });
   });
 
   test("a won deal's payments: planned, invoiced, paid and taken back", async () => {

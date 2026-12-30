@@ -8,11 +8,22 @@ import type { DataSet } from "../src/domain/collections.ts";
 import type { Company } from "../src/domain/company.ts";
 import type { Contact } from "../src/domain/contact.ts";
 import type { Deal } from "../src/domain/deal.ts";
+import type { Quote } from "../src/domain/quote.ts";
 import type { Locale } from "../src/i18n/locale.ts";
 import { createApi } from "../src/server/api.ts";
 import { type AppData, detailKey, loadAppData } from "../src/ui/App.tsx";
 import { ApiError, api, type Stored } from "../src/ui/api.ts";
 import { englishModel } from "../src/ui/components/DraftCard.tsx";
+import { QuoteSummary } from "../src/ui/components/quotes/QuoteCards.tsx";
+import { QuoteLines } from "../src/ui/components/quotes/QuoteLines.tsx";
+import {
+  buildQuote,
+  type LineForm,
+  previewTotals,
+  problemsOf,
+  type QuoteForm,
+  quoteFormOf,
+} from "../src/ui/components/quotes/quoteForm.ts";
 import {
   afterSave,
   ChangedNotice,
@@ -322,6 +333,71 @@ describe("ARES on a company's page", () => {
     expect(
       render("cs", <CompanyPage data={on} id="C-0001" onChanged={changed} />, false),
     ).not.toContain("Dohledat v ARES");
+  });
+});
+
+describe("a quote with an amount too large to count", () => {
+  const data = appData("cs");
+  const quote = data.quotes.find((entry) => entry.value.id === "Q-2026-0001-r2")?.value as Quote;
+  const formOf = (lines: { quantity: string; unitPrice: string }[]): QuoteForm => {
+    const form = quoteFormOf(quote, "cs");
+    const first = form.lines[0] as LineForm;
+    return {
+      ...form,
+      lines: lines.map((line, index) => ({ ...first, discount: "", ...line, id: `l${index + 1}` })),
+    };
+  };
+  const card = (form: QuoteForm) =>
+    render(
+      "cs",
+      <>
+        <QuoteLines
+          form={form}
+          setForm={() => {}}
+          problems={problemsOf(form, "cs").lines}
+          settings={data.settings.value}
+          pricebook={[]}
+          locked={false}
+          discounts={false}
+          onDiscounts={() => {}}
+        />
+        <QuoteSummary
+          form={form}
+          update={() => {}}
+          totals={previewTotals(form, "cs")}
+          problems={problemsOf(form, "cs")}
+          currency="CZK"
+        />
+      </>,
+    );
+
+  test("typing it marks the line, keeps the editor and does not build the quote", () => {
+    const form = formOf([
+      { quantity: "1000000", unitPrice: "100000000" },
+      { quantity: "2", unitPrice: "10" },
+    ]);
+    const problems = problemsOf(form, "cs");
+    expect(problems.lines).toEqual({ l1: { amount: true } });
+    expect(problems.any).toBe(true);
+    expect(previewTotals(form, "cs")).toBeNull();
+    expect(buildQuote(quote, form, "cs")).toBeNull();
+    const html = card(form);
+    expect(html).toContain("Cena × počet je víc než");
+    expect(html).toContain(nb("20,00 Kč"));
+  });
+
+  test("lines that fit but sum too high mark the total", () => {
+    const most = { quantity: "1", unitPrice: "1000000000000" };
+    expect(previewTotals(formOf([most]), "cs")).not.toBeNull();
+    const form = formOf([most, most]);
+    expect(problemsOf(form, "cs")).toEqual({ lines: {}, any: true, total: true });
+    expect(buildQuote(quote, form, "cs")).toBeNull();
+    expect(card(form)).toContain("Součet položek je víc než");
+  });
+
+  test("a price beyond the limit is no amount", () => {
+    const form = formOf([{ quantity: "1", unitPrice: "1000000000000,01" }]);
+    expect(problemsOf(form, "cs").lines).toEqual({ l1: { unitPrice: true } });
   });
 });
 

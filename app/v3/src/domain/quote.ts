@@ -13,7 +13,15 @@ import {
 import { address, companyId, ico } from "./company.ts";
 import { contactId } from "./contact.ts";
 import { dealId } from "./deal.ts";
-import { basisPoints, lineAmount, money, quantity, shareOf } from "./money.ts";
+import {
+  basisPoints,
+  exactLineAmount,
+  lineAmount,
+  MAX_AMOUNT,
+  money,
+  quantity,
+  shareOf,
+} from "./money.ts";
 import { pricebookItemId } from "./pricebook.ts";
 import { quoteSection, quoteTerms } from "./settings.ts";
 
@@ -226,9 +234,43 @@ export function quoteTotals(
   };
 }
 
+/** Which amounts of a quote are beyond `MAX_AMOUNT`, the most an amount may be. */
+export interface ExcessiveAmounts {
+  /** The positions of the lines whose price × quantity, before the discount, is too large. */
+  lines: number[];
+  /** Whether the sum of the lines without VAT is too large. */
+  subtotal: boolean;
+}
+
+/**
+ * The amounts of a quote that are too large to count and store, or null when
+ * all of them fit. Price and quantity each fit their own limit and their
+ * product still may not, so this comes before `quoteTotals`, which throws.
+ */
+export function excessiveAmounts(
+  lines: readonly Pick<QuoteLine, "unitPrice" | "quantity" | "discount">[],
+): ExcessiveAmounts | null {
+  const limit = BigInt(MAX_AMOUNT);
+  const found: number[] = [];
+  let subtotal = 0n;
+  for (const [index, line] of lines.entries()) {
+    if (exactLineAmount(line.unitPrice, line.quantity) > limit) found.push(index);
+    subtotal += exactLineAmount(line.unitPrice, line.quantity, line.discount ?? 0);
+  }
+  return found.length > 0 || subtotal > limit ? { lines: found, subtotal: subtotal > limit } : null;
+}
+
 /** The statuses whose quote still offers something: not superseded, not cancelled. */
 export function isLive(status: QuoteStatus): boolean {
   return status === "draft" || status === "active" || status === "approved";
+}
+
+/**
+ * Whether the content of a quote is closed: a superseded revision stays as it
+ * was sent and a cancelled one is read-only. Only its status may still change.
+ */
+export function isFrozen(status: QuoteStatus): boolean {
+  return !isLive(status);
 }
 
 /**

@@ -691,6 +691,44 @@ describe("quotes, payment plans and the forecast", () => {
     expect((await store.draft()).status?.state).toBe("draft");
   });
 
+  test("save_quote refuses a superseded and a cancelled quote", async () => {
+    const { tools, store } = setup(true);
+    await ok(tools, "revise_quote", { id: "Q-2026-0002-r1" });
+    const second = await store.get("quotes", "Q-2026-0002-r2");
+    await ok(tools, "set_quote_status", {
+      id: "Q-2026-0002-r2",
+      base_revision: second?.revision,
+      status: "cancelled",
+    });
+    for (const id of ["Q-2026-0002-r1", "Q-2026-0002-r2"]) {
+      const stored = await store.get("quotes", id);
+      const refused = await mcpTool(
+        tools,
+        "save_quote",
+        { base_revision: stored?.revision, record: { ...stored?.value, title: "Přepsáno" } },
+        user,
+      );
+      expect(refused.structured.reason).toBe("quote_frozen");
+      expect(await store.get("quotes", id)).toEqual(stored);
+    }
+  });
+
+  test("create_quote refuses an amount too large to count before it creates anything", async () => {
+    const { tools, store } = setup(true);
+    const refused = await mcpTool(
+      tools,
+      "create_quote",
+      {
+        deal_id: "D-2026-0001",
+        items: [{ pricebook_item_id: "I-0001", quantity: 1_000_000_000 }],
+      },
+      user,
+    );
+    expect(refused.structured.reason).toBe("invalid_input");
+    expect(refused.structured.message).toContain("I-0001");
+    expect(await store.get("quotes", "Q-2026-0007-r1")).toBeNull();
+  });
+
   test("winning plans the payments, or leaves the deal unassigned until plan_payments", async () => {
     const { tools } = setup(true);
     const opened = await ok(tools, "get_deal", { id: "D-2026-0006" });

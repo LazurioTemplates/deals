@@ -94,6 +94,9 @@ your entry and role and whether you may change data.
   the `base_revision` the agent read; a record changed since is refused with
   `record_changed` and its `current_revision`. Read it again, tell the person
   what changed and redo the change only when it still holds.
+- **A superseded or cancelled quote is closed.** `save_quote` refuses it with
+  `quote_frozen`; write the change into a new revision (`revise_quote`). Only
+  `set_quote_status` still changes it, on the person's word.
 - **Closing a deal asks for its details.** `move_deal_stage` to the won stage
   without `value` or `closed_at`, or to the lost stage without
   `loss_reason_id` or `closed_at`, is refused with `invalid_input`: ask the

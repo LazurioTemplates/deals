@@ -1,4 +1,5 @@
 import { Switch } from "design-system/react";
+import { MAX_AMOUNT } from "../../../domain/money.ts";
 import {
   CUSTOMER_SCOPES,
   type QuoteTotals,
@@ -25,24 +26,27 @@ export function QuoteSummary({
 }: {
   form: QuoteForm;
   update: Patch;
-  totals: QuoteTotals;
+  /** Null while a line or their sum is too large to count. */
+  totals: QuoteTotals | null;
   problems: QuoteProblems;
   currency: string;
   children?: React.ReactNode;
 }) {
   const t = useT();
   const f = useFormat(currency);
+  const amount = (value: number | undefined) =>
+    value === undefined ? <span className="danger">–</span> : f.money(value);
   return (
     <article className="ds-card quote-summary">
       <h2>{t("Souhrn", "Summary")}</h2>
       <dl className="quote-totals">
-        {totals.sections.map((section) => (
+        {totals?.sections.map((section) => (
           <div key={section.sectionId} className="quote-totals-section">
             <dt>{section.label}</dt>
             <dd className="num">{f.money(section.amount)}</dd>
           </div>
         ))}
-        {totals.discount > 0 ? (
+        {totals && totals.discount > 0 ? (
           <div>
             <dt>{t("Slevy", "Discounts")}</dt>
             <dd className="num">−{f.money(totals.discount)}</dd>
@@ -50,7 +54,7 @@ export function QuoteSummary({
         ) : null}
         <div className="quote-totals-strong">
           <dt>{t("Celkem bez DPH", "Total excl. VAT")}</dt>
-          <dd className="num">{f.money(totals.subtotal)}</dd>
+          <dd className="num">{amount(totals?.subtotal)}</dd>
         </div>
         <div>
           <dt>
@@ -58,13 +62,21 @@ export function QuoteSummary({
               ? t("DPH (přenesená povinnost)", "VAT (reverse charge)")
               : t("DPH", "VAT")}
           </dt>
-          <dd className="num">{f.money(totals.vat)}</dd>
+          <dd className="num">{amount(totals?.vat)}</dd>
         </div>
         <div className="quote-totals-strong">
           <dt>{t("Celkem s DPH", "Total incl. VAT")}</dt>
-          <dd className="num">{f.money(totals.total)}</dd>
+          <dd className="num">{amount(totals?.total)}</dd>
         </div>
       </dl>
+      {problems.total ? (
+        <p className="ds-field__error">
+          {t(
+            `Součet položek je víc než ${f.money(MAX_AMOUNT)}. Zmenšete některou položku.`,
+            `The sum of the items is more than ${f.money(MAX_AMOUNT)}. Lower one of the items.`,
+          )}
+        </p>
+      ) : null}
       <div className="quote-summary-fields">
         <Field
           label={t("Sazba DPH (%)", "VAT rate (%)")}
@@ -111,7 +123,7 @@ export function QuoteSummary({
       <dl className="quote-totals">
         <div className="quote-totals-strong">
           <dt>{t("Plánovací rozpočet", "Planning budget")}</dt>
-          <dd className="num">{f.money(totals.planning)}</dd>
+          <dd className="num">{amount(totals?.planning)}</dd>
         </div>
       </dl>
       {children}

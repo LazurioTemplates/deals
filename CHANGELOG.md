@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Fixed
+
+- A superseded or cancelled quote can no longer be changed past the editor.
+  The page locked it, the API and the tool `save_quote` did not, so an agent
+  could rewrite a revision already sent to a customer. Both refuse it now with
+  `quote_frozen` (409); its status can still be changed.
+- A quote line whose price × quantity is more than an amount may be, or lines
+  whose sum is, no longer break the editor. The line or the total shows what
+  is wrong and the quote is not saved; the API and the tools answer 422
+  `invalid_record` (`create_quote`: `invalid_input`) instead of 500, before
+  anything is written.
+- An import no longer creates the company or the salesperson of a row it
+  refused. One that another row needs is still created, and the preview, the
+  report and the draft agree.
+
 ## 0.8.1 — 2026-12-30
 
 ### For whoever runs it

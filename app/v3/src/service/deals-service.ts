@@ -16,9 +16,12 @@ import {
   type ForecastNote,
   nextForecastEntryId,
 } from "../domain/forecast-entry.ts";
+import { formatMoney, MAX_AMOUNT } from "../domain/money.ts";
 import { type Payment, type PaymentPlan, withInvoice, withPaid } from "../domain/payment-plan.ts";
 import { nextPricebookItemId, type PricebookItem } from "../domain/pricebook.ts";
 import {
+  excessiveAmounts,
+  isFrozen,
   nextQuoteNumber,
   type Quote,
   type QuoteStatus,
@@ -93,6 +96,40 @@ export function lastDays(today: string, days = 90): StatsPeriod {
 const ids = (entries: readonly Stored<{ id: string }>[]) => entries.map((entry) => entry.value.id);
 
 const notFound = (cs: string, en: string) => new StoreError("not_found", { cs, en });
+
+/** Refuses a quote with a line or a sum too large to count, naming each such line. */
+function requireCountable(value: Quote): void {
+  const excessive = excessiveAmounts(value.lines);
+  if (!excessive) return;
+  const limit = {
+    cs: formatMoney(MAX_AMOUNT, value.currency, "cs"),
+    en: formatMoney(MAX_AMOUNT, value.currency, "en"),
+  };
+  const issues = excessive.lines.map((index) => ({
+    path: `lines.${index}.quantity`,
+    message: {
+      cs: `cena × počet položky ${value.lines[index]?.name} je víc než ${limit.cs}`,
+      en: `price × quantity of ${value.lines[index]?.name} is more than ${limit.en}`,
+    },
+  }));
+  if (issues.length === 0) {
+    issues.push({
+      path: "lines",
+      message: {
+        cs: `součet položek je víc než ${limit.cs}`,
+        en: `the sum of the lines is more than ${limit.en}`,
+      },
+    });
+  }
+  throw new StoreError(
+    "invalid_record",
+    {
+      cs: `Nabídka má příliš velkou částku: ${issues.map((issue) => issue.message.cs).join("; ")}.`,
+      en: `The quote has an amount that is too large: ${issues.map((issue) => issue.message.en).join("; ")}.`,
+    },
+    issues,
+  );
+}
 
 export function createService(store: DealsStore, options: ServiceOptions = {}) {
   const today = options.today ?? (() => localToday());
@@ -391,12 +428,33 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
             }
           : {}),
       };
+      requireCountable(value);
       const [saved] = await saveQuotes([{ value, baseRevision: null }]);
       return saved as Stored<Quote>;
     },
 
-    /** Saves a quote; its deal's value follows when it is the primary quote. */
+    /**
+     * Saves a quote; its deal's value follows when it is the primary quote. A
+     * superseded or cancelled quote is refused: only `setQuoteStatus` changes
+     * it. A stale revision is left to the store, which says what changed.
+     */
     async saveQuote(value: Quote, baseRevision: Revision): Promise<Stored<Quote>> {
+      const current = await requireQuote(value.id);
+      if (current.revision === baseRevision && isFrozen(current.value.status)) {
+        throw new StoreError(
+          "quote_frozen",
+          current.value.status === "superseded"
+            ? {
+                cs: `Nabídka ${value.id} je nahrazená novější revizí a zůstává, jak byla odeslána; upravit ji nejde.`,
+                en: `The quote ${value.id} is superseded by a later revision and stays as it was sent; it cannot be edited.`,
+              }
+            : {
+                cs: `Nabídka ${value.id} je zrušená a jen ke čtení; změnit jde jen její stav.`,
+                en: `The quote ${value.id} is cancelled and read-only; only its status can be changed.`,
+              },
+        );
+      }
+      requireCountable(value);
       const [saved] = await saveQuotes([{ value, baseRevision }]);
       return saved as Stored<Quote>;
     },

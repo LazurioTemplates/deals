@@ -248,7 +248,10 @@ export interface ImportRowPlan {
   errors: Localized[];
   /** What the row changed on the way, imported anyway. */
   warnings: Localized[];
-  /** What the row creates, its own record and a company or salesperson it needs. */
+  /**
+   * What the row creates, its own record and a company or salesperson it
+   * needs; empty when it is skipped.
+   */
   creates: CreatedRecord[];
 }
 
@@ -276,6 +279,7 @@ export function planImport(
   settings: Settings,
   input: ImportInput,
   today: string,
+  checkRules: typeof checkRulesLocalized = checkRulesLocalized,
 ): ImportPlan {
   const companies: Company[] = [...data.companies];
   const contacts: Contact[] = [...data.contacts];
@@ -356,7 +360,21 @@ export function planImport(
     return created;
   };
 
+  /** Takes back what a refused row created on the way, so the next one starts without it. */
+  const mark = () => [companies, salespeople, changes].map((list) => list.length);
+  const takeBack = (plan: ImportRowPlan, lengths: readonly number[]) => {
+    for (const [index, list] of [companies, salespeople, changes].entries()) {
+      list.length = lengths[index] ?? list.length;
+    }
+    for (const entry of plan.creates) {
+      createdBy.delete(entry.id);
+      recordRow.delete(`${entry.collection}/${entry.id}`);
+    }
+    plan.creates = [];
+  };
+
   for (const { row, values } of input.rows) {
+    const start = mark();
     const get = (field: ImportField) => (values[field] ?? "").trim();
     const plan: ImportRowPlan = {
       row,
@@ -598,20 +616,22 @@ export function planImport(
     }
 
     plan.skipped = plan.errors.length > 0;
+    if (plan.skipped) takeBack(plan, start);
     plans.push(plan);
   }
 
   // A last guard: a rule across records the checks above missed stops the
-  // row whose record breaks it, never the whole import.
+  // row whose record breaks it, never the whole import. A company or a
+  // salesperson such a row created stays only for another row that needs it.
   const before = new Set(
-    checkRulesLocalized({ ...data, settings }, { today })
+    checkRules({ ...data, settings }, { today })
       .filter((issue) => issue.severity === "error")
       .map((issue) => `${issue.record}:${issue.code}`),
   );
   let kept = changes;
   for (let pass = 0; pass < 3; pass += 1) {
     const merged = mergedData(data, settings, kept);
-    const broken = checkRulesLocalized(merged, { today }).filter(
+    const broken = checkRules(merged, { today }).filter(
       (issue) => issue.severity === "error" && !before.has(`${issue.record}:${issue.code}`),
     );
     if (broken.length === 0) break;
@@ -625,12 +645,33 @@ export function planImport(
       dropped.add(issue.record);
     }
     if (dropped.size === 0) break;
-    kept = kept.filter((change) => !dropped.has(`${change.collection}/${idOf(change)}`));
-    for (const plan of plans) {
-      plan.creates = plan.creates.filter(
-        (entry) => !dropped.has(`${entry.collection}/${entry.id}`),
-      );
+    const skipped = plans.filter((plan) => plan.skipped && plan.creates.length > 0);
+    // The row's own record goes with it, whichever of its records broke the rule.
+    for (const plan of skipped) {
+      for (const entry of plan.creates) {
+        if (entry.collection === input.kind) dropped.add(`${entry.collection}/${entry.id}`);
+      }
     }
+    const without = () =>
+      kept.filter((change) => !dropped.has(`${change.collection}/${idOf(change)}`));
+    kept = without();
+    for (const plan of skipped) {
+      for (const entry of plan.creates) {
+        const record = `${entry.collection}/${entry.id}`;
+        if (dropped.has(record)) continue;
+        const user = kept.find((change) => refersTo(change, entry));
+        const index = user && recordRow.get(`${user.collection}/${idOf(user)}`);
+        const other = index === undefined ? undefined : plans[index];
+        if (index === undefined || !other) {
+          dropped.add(record);
+          continue;
+        }
+        other.creates.unshift(entry);
+        recordRow.set(record, index);
+      }
+      plan.creates = [];
+    }
+    kept = without();
   }
 
   const created: Record<CreatedCollection, number> = {
@@ -643,6 +684,14 @@ export function planImport(
     if (change.collection in created) created[change.collection as CreatedCollection] += 1;
   }
   return { rows: plans, changes: kept, created };
+}
+
+/** Whether a new contact or deal names a company or a salesperson created with it. */
+function refersTo(change: Change, entry: CreatedRecord): boolean {
+  if (!("value" in change)) return false;
+  const value = change.value as { companyId?: string; ownerId?: string };
+  if (entry.collection === "companies") return value.companyId === entry.id;
+  return entry.collection === "salespeople" && value.ownerId === entry.id;
 }
 
 function idOf(change: Change): string {

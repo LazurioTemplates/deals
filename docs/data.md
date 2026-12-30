@@ -97,7 +97,10 @@ was sent (`sentOn`) and approved (`approvedOn`). A line has an id, a section,
 the price list item it came from (`pricebookItemId`, optional), a name and a
 description, a `quantity` (up to three decimals), a `unit`, a `unitPrice`
 without VAT and a `discount` in basis points. A line copies its item, so a
-later change of the price list never changes a quote already written.
+later change of the price list never changes a quote already written. The
+content of a superseded or cancelled quote is closed: the App refuses to save
+it (`quote_frozen`, also over the API and the tools) and changes only its
+status.
 
 **The record of the commercial terms** (`commercialTerms` of a quote) says
 which terms a quote offered and how the customer accepted them, never the
@@ -154,7 +157,9 @@ a contact).
   the rounded lines. **The VAT** is the subtotal × the quote's rate, rounded
   half up once; with reverse charge it is 0. The total is the subtotal and
   the VAT. The reserve for changes is added only to the planning figure,
-  never to the total.
+  never to the total. An amount is at most 1 000 000 000 000,00: a line whose
+  price × quantity, before its discount, or whose sum with the others is more
+  is refused (`invalid_record`), and the editor marks it before saving.
 - **A deal's value follows its primary quote** while that quote has a line:
   the quote `primaryQuoteId` names, else the deal's approved quote, else its
   newest revision that is a draft, active or approved, else its newest quote.

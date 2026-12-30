@@ -28,6 +28,7 @@ import {
 } from "../domain/payment-plan.ts";
 import type { PricebookItem } from "../domain/pricebook.ts";
 import {
+  excessiveAmounts,
   latestRevisions,
   primaryQuote,
   QUOTE_STATUSES,
@@ -172,8 +173,8 @@ export const TOOL_DESCRIPTIONS = {
     "Creates a new quote of a deal (revision 1, status draft) as a draft: the customer from the deal's company, the defaults of the settings and lines from the price list (items) with quantity and discount. The deal's value then follows the quote. It sends nothing to the customer.",
   ),
   save_quote: localized(
-    "Uloží celou revizi nabídky (record z get_quote, upravený) jako koncept, z revize záznamu, ze které agent vycházel. Zákazníkovi nic neposílá.",
-    "Saves a whole revision of a quote (the record from get_quote, changed) as a draft, from the record revision the agent started from. It sends nothing to the customer.",
+    "Uloží celou revizi nabídky (record z get_quote, upravený) jako koncept, z revize záznamu, ze které agent vycházel. Nahrazenou ani zrušenou nabídku neuloží (quote_frozen). Zákazníkovi nic neposílá.",
+    "Saves a whole revision of a quote (the record from get_quote, changed) as a draft, from the record revision the agent started from. A superseded or cancelled quote is refused (quote_frozen). It sends nothing to the customer.",
   ),
   set_quote_status: localized(
     "Změní stav nabídky jako koncept: active zapíše den odeslání (jen když ji člověk opravdu poslal), approved den schválení a nabídka se stane hlavní nabídkou případu, cancelled ji zruší. Nic neposílá.",
@@ -1737,6 +1738,28 @@ export function createAgentTools(options: AgentToolsOptions): ToolRegistry {
                   `Ceník nemá aktivní položku ${unknown.join(", ")}; najděte ji v list_pricebook.`,
                   `The price list has no active item ${unknown.join(", ")}; look it up with list_pricebook.`,
                 ),
+              );
+            }
+            // Before anything is created: the quantities are set in a second write.
+            const excessive = excessiveAmounts(
+              items.map((item) => ({
+                unitPrice: sold.get(item.pricebook_item_id)?.unitPrice ?? 0,
+                quantity: item.quantity ?? 1,
+                discount: item.discount,
+              })),
+            );
+            if (excessive) {
+              const named = excessive.lines.map((index) => items[index]?.pricebook_item_id);
+              return invalid(
+                named.length > 0
+                  ? say(
+                      `Cena × počet je příliš velká částka: ${named.join(", ")}.`,
+                      `Price × quantity is too large an amount: ${named.join(", ")}.`,
+                    )
+                  : say(
+                      "Součet položek je příliš velká částka.",
+                      "The sum of the items is too large an amount.",
+                    ),
               );
             }
           }

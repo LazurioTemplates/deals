@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { lineAmount } from "../src/domain/money.ts";
+import { lineAmount, MAX_AMOUNT } from "../src/domain/money.ts";
 import {
+  excessiveAmounts,
+  isFrozen,
   latestRevisions,
   nextLineId,
   nextQuoteNumber,
@@ -21,6 +23,37 @@ function quoteOf(lines: QuoteLine[], extra: Partial<Quote> = {}): Quote {
 
 const line = (id: string, unitPrice: number, quantity: number, extra: Partial<QuoteLine> = {}) =>
   ({ id, sectionId: "items", name: id, unit: "ks", unitPrice, quantity, ...extra }) as QuoteLine;
+
+describe("amounts too large to count", () => {
+  test("a line whose price × quantity is beyond the limit is named, never thrown", () => {
+    // Each fits its own limit, the product is a thousand times the largest amount.
+    const lines = [line("a", 100, 1), line("b", 100_000_000_000, 1_000_000)];
+    expect(excessiveAmounts(lines)).toEqual({ lines: [1], subtotal: true });
+    // The whole price counts, a discount does not hide it.
+    expect(excessiveAmounts([line("a", MAX_AMOUNT, 2, { discount: 10_000 })])).toEqual({
+      lines: [0],
+      subtotal: false,
+    });
+  });
+
+  test("lines that fit may still sum beyond the limit; the limit itself fits", () => {
+    expect(excessiveAmounts([line("a", MAX_AMOUNT, 1)])).toBeNull();
+    expect(excessiveAmounts([line("a", MAX_AMOUNT, 1), line("b", 1, 1)])).toEqual({
+      lines: [],
+      subtotal: true,
+    });
+    expect(excessiveAmounts([])).toBeNull();
+    // At the limit the VAT and the reserve still count.
+    expect(
+      quoteTotals(quoteOf([line("a", MAX_AMOUNT, 1)], { vatRate: 10_000, reverseCharge: false })),
+    ).toMatchObject({ subtotal: MAX_AMOUNT, total: 2 * MAX_AMOUNT });
+  });
+});
+
+test("only a superseded or cancelled quote is closed to editing", () => {
+  expect((["draft", "active", "approved"] as const).some(isFrozen)).toBe(false);
+  expect((["superseded", "cancelled"] as const).every(isFrozen)).toBe(true);
+});
 
 describe("the totals of a quote", () => {
   test("each line is price × quantity less its discount, rounded half up once", () => {

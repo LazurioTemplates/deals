@@ -128,6 +128,7 @@ const STATUS_BY_CODE: Record<string, number> = {
   draft_changed: 409,
   draft_write_blocked: 409,
   conflict_active: 409,
+  quote_frozen: 409,
   publish_conflict: 409,
   pull_blocked_by_draft: 409,
   send_pending: 409,

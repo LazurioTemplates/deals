@@ -44,8 +44,13 @@ export function quantityMilli(value: number): bigint {
  * in basis points, rounded half up once.
  */
 export function lineAmount(unitPrice: number, qty: number, discountBp = 0): number {
+  return safe(exactLineAmount(unitPrice, qty, discountBp));
+}
+
+/** The same total of any size, for checking it before it becomes a number. */
+export function exactLineAmount(unitPrice: number, qty: number, discountBp = 0): bigint {
   const numerator = BigInt(unitPrice) * quantityMilli(qty) * BigInt(10_000 - discountBp);
-  return safe(roundDiv(numerator, 1000n * 10_000n));
+  return roundDiv(numerator, 1000n * 10_000n);
 }
 
 /** A share of an amount in whole haléře, rounded half up: 21 % VAT of a total. */

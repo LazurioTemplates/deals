@@ -1,7 +1,7 @@
 import { Alert, Button, Dialog } from "design-system/react";
 import { useState } from "react";
 import { canonicalJson } from "../../domain/canonical.ts";
-import { isLive, type Quote, type QuoteStatus, quoteTotals } from "../../domain/quote.ts";
+import { isFrozen, isLive, type Quote, type QuoteStatus } from "../../domain/quote.ts";
 import type { AppData } from "../App.tsx";
 import { api, type Stored } from "../api.ts";
 import { Field, PageHeader } from "../components/common.tsx";
@@ -14,7 +14,7 @@ import { QuoteLines } from "../components/quotes/QuoteLines.tsx";
 import {
   buildQuote,
   customerFromCompany,
-  previewOf,
+  previewTotals,
   problemsOf,
   type QuoteForm,
   quoteFormOf,
@@ -71,10 +71,10 @@ export function QuotePage({
     .sort((left, right) => right.value.version - left.value.version);
   const latest = family[0]?.value;
   const isLatest = latest?.id === quote.id;
-  const frozen = quote.status === "superseded" || quote.status === "cancelled";
+  const frozen = isFrozen(quote.status);
   const locked = !canWrite || frozen;
   const problems = problemsOf(form, locale);
-  const totals = quoteTotals(previewOf(form, locale));
+  const totals = previewTotals(form, locale);
   const touched = edit.base
     ? canonicalJson(form) !== canonicalJson(formOf(edit.base.value))
     : false;
