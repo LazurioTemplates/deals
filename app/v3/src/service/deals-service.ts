@@ -6,6 +6,7 @@ import {
   StoreError,
 } from "../data/store.ts";
 import { type Activity, nextActivityId } from "../domain/activity.ts";
+import { canonicalJson } from "../domain/canonical.ts";
 import { addDays, localToday } from "../domain/common.ts";
 import { type Company, nextCompanyId } from "../domain/company.ts";
 import { type Contact, nextContactId } from "../domain/contact.ts";
@@ -26,9 +27,12 @@ import {
 } from "../domain/payment-plan.ts";
 import { nextPricebookItemId, type PricebookItem } from "../domain/pricebook.ts";
 import {
+  canChangeStatus,
   excessiveAmounts,
   isFrozen,
+  isIssued,
   nextQuoteNumber,
+  offeredContent,
   type Quote,
   type QuoteStatus,
   quoteRevisionId,
@@ -144,6 +148,42 @@ function requireCountable(value: Quote): void {
     },
     issues,
   );
+}
+
+/** What a save of a quote never changes: whose it is, and what its status records. */
+const FIXED_QUOTE_FIELDS = [
+  "dealId",
+  "number",
+  "version",
+  "status",
+  "sentOn",
+  "approvedOn",
+] as const;
+
+/**
+ * Refuses a save that moves a quote to another deal, changes its status past
+ * `setQuoteStatus`, or rewrites what a sent or approved one offers.
+ */
+function requireSameQuote(before: Quote, after: Quote): void {
+  const moved = FIXED_QUOTE_FIELDS.filter((field) => before[field] !== after[field]);
+  if (moved.length > 0) {
+    const names = moved.join(", ");
+    const message = {
+      cs: `Uložení nabídky ${before.id} nemění ${names}: nabídka zůstává u svého případu a stav se mění zvlášť.`,
+      en: `Saving the quote ${before.id} does not change ${names}: a quote stays with its deal, and its status changes on its own.`,
+    };
+    throw new StoreError(
+      "invalid_record",
+      message,
+      moved.map((path) => ({ path, message })),
+    );
+  }
+  if (!isIssued(before)) return;
+  if (canonicalJson(offeredContent(before)) === canonicalJson(offeredContent(after))) return;
+  throw new StoreError("quote_frozen", {
+    cs: `Nabídka ${before.id} už byla odeslaná nebo schválená a to, co nabízí, zůstává. Změny zapište do nové revize; upravit jde jen interní poznámku a záznam o přijetí podmínek.`,
+    en: `The quote ${before.id} was already sent or approved, and what it offers stays. Write the changes into a new revision; only the internal note and the record of the accepted terms can change.`,
+  });
 }
 
 /** Refuses to change or drop a payment that was invoiced or paid. */
@@ -581,6 +621,7 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
               },
         );
       }
+      if (current.revision === baseRevision) requireSameQuote(current.value, value);
       requireCountable(value);
       const [saved] = await saveQuotes([{ value, baseRevision }]);
       return saved as Stored<Quote>;
@@ -629,8 +670,9 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
     /**
      * Changes the status of a quote: active records the day it was sent,
      * approved the day it was approved and makes it the deal's primary quote.
-     * A superseded revision keeps its status: it is history, and reopening it
-     * would let somebody rewrite what the customer got.
+     * A superseded revision keeps its status, and one that was sent or
+     * approved is no draft again: either would let somebody rewrite what the
+     * customer got.
      */
     async setQuoteStatus(
       id: string,
@@ -638,11 +680,19 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
       baseRevision: Revision,
     ): Promise<Stored<Quote>> {
       const current = await requireQuote(id);
-      if (current.revision === baseRevision && current.value.status === "superseded") {
-        throw new StoreError("quote_frozen", {
-          cs: `Nabídka ${id} je nahrazená novější revizí a její stav už změnit nejde. Pokračujte v nejnovější revizi, nebo založte další.`,
-          en: `The quote ${id} is superseded by a later revision and its status can no longer change. Go on in the latest revision, or create the next one.`,
-        });
+      if (current.revision === baseRevision && !canChangeStatus(current.value, status)) {
+        throw new StoreError(
+          "quote_frozen",
+          current.value.status === "superseded"
+            ? {
+                cs: `Nabídka ${id} je nahrazená novější revizí a její stav už změnit nejde. Pokračujte v nejnovější revizi, nebo založte další.`,
+                en: `The quote ${id} is superseded by a later revision and its status can no longer change. Go on in the latest revision, or create the next one.`,
+              }
+            : {
+                cs: `Nabídka ${id} už byla odeslaná nebo schválená a konceptem být znovu nemůže. Změny zapište do nové revize.`,
+                en: `The quote ${id} was already sent or approved and cannot be a draft again. Write the changes into a new revision.`,
+              },
+        );
       }
       const next: Quote = { ...current.value, status };
       if (status === "active" && !next.sentOn) next.sentOn = today();

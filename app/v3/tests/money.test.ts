@@ -68,6 +68,23 @@ describe("money in haléře", () => {
     expect(parseMoney("1.2.3", "en")).toBeNull();
   });
 
+  test("refuses a mark that does not part thousands instead of reading another amount", () => {
+    for (const text of ["1,5", "12,34", "1234,567", "1,2345.00", ",500", "1,,234", "12 34"]) {
+      expect({ text, value: parseMoney(text, "en") }).toEqual({ text, value: null });
+    }
+    for (const text of ["1.2.3", "12.34,50", "1.5.000", "1 23,50", "1 234.567,00", "1 2"]) {
+      expect({ text, value: parseMoney(text) }).toEqual({ text, value: null });
+    }
+    expect(parseMoney("1,234,567.89", "en")).toBe(123_456_789);
+    expect(parseMoney("1 234.50", "en")).toBe(123_450);
+    expect(parseMoney("-1,234.50", "en")).toBe(-123_450);
+    expect(parseMoney("1.234.567")).toBe(123_456_700);
+    expect(parseMoney("1,234.50")).toBe(123_450);
+    // Non-breaking spaces, as the App itself writes amounts.
+    expect(parseMoney(formatMoney(123_456_789))).toBe(123_456_789);
+    expect(parseMoney(formatMoney(123_456_789, "CZK", "en"), "en")).toBe(123_456_789);
+  });
+
   test("writes amounts and rates the Czech and the English way", () => {
     // Czech groups thousands and parts a unit with non-breaking spaces.
     const nb = (value: string) => value.replaceAll(" ", "\u00a0");

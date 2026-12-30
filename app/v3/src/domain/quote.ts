@@ -284,9 +284,56 @@ export function isFrozen(status: QuoteStatus): boolean {
 }
 
 /**
+ * Whether a customer has the quote: it was sent or approved, whatever its
+ * status is now. Such a revision keeps what it prints; a change is the next
+ * revision, and it is never a draft again.
+ */
+export function isIssued(value: Pick<Quote, "status" | "sentOn" | "approvedOn">): boolean {
+  return (
+    value.status === "active" ||
+    value.status === "approved" ||
+    value.status === "superseded" ||
+    value.sentOn !== undefined ||
+    value.approvedOn !== undefined
+  );
+}
+
+/** Whether a quote may get a status: a superseded one gets none, an issued one is no draft again. */
+export function canChangeStatus(
+  value: Pick<Quote, "status" | "sentOn" | "approvedOn">,
+  to: QuoteStatus,
+): boolean {
+  if (value.status === "superseded") return false;
+  return to !== "draft" || !isIssued(value);
+}
+
+/**
+ * What a customer reads on a quote: all of it but the internal note and the
+ * record of how they accepted the terms, which is written after it was sent.
+ */
+export function offeredContent(value: Quote): unknown {
+  const {
+    note: _note,
+    commercialTerms,
+    supplier: _supplier,
+    contact: _contact,
+    revision: _revision,
+    updatedAt: _at,
+    updatedBy: _by,
+    ...offered
+  } = value;
+  return {
+    ...offered,
+    termsVersion: commercialTerms?.termsVersion,
+    termsUrl: commercialTerms?.termsUrl,
+  };
+}
+
+/**
  * The quote a deal's value follows: the one the deal names, else its
- * approved one, else its highest revision of a live quote; `undefined` when
- * no quote offers anything any more, so the deal has its own value.
+ * approved one, else its newest live one; `undefined` when no quote offers
+ * anything any more, so the deal has its own value. Of one quote number the
+ * highest revision counts, whatever dates its revisions have.
  */
 export function primaryQuote(
   deal: { id: string; primaryQuoteId?: string | undefined },
@@ -298,14 +345,8 @@ export function primaryQuote(
     ? own.find((entry) => entry.id === deal.primaryQuoteId)
     : undefined;
   if (named) return named;
-  const newest = (left: Quote, right: Quote) =>
-    right.issuedOn.localeCompare(left.issuedOn) ||
-    right.number.localeCompare(left.number) ||
-    right.version - left.version;
-  const approved = own.filter((entry) => entry.status === "approved").sort(newest);
-  if (approved[0]) return approved[0];
-  const live = own.filter((entry) => isLive(entry.status)).sort(newest);
-  return live[0];
+  const approved = latestRevisions(own.filter((entry) => entry.status === "approved"));
+  return approved[0] ?? latestRevisions(own.filter((entry) => isLive(entry.status)))[0];
 }
 
 /**

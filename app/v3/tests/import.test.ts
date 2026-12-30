@@ -240,6 +240,26 @@ describe("planning an import", () => {
     expect(plan.changes[0]).toMatchObject({ value: { value: 123_450, ownerId: "S-0002" } });
   });
 
+  test("deals: a comma that does not part thousands is refused, not read as another amount", () => {
+    const plan = planImport(
+      sample,
+      sample.settings,
+      input(
+        "deals",
+        [
+          "Deal Name,Company,Amount,Deal owner",
+          'A,Ukázka Nábytek s.r.o.,"1,5",S-0002',
+          'B,Ukázka Nábytek s.r.o.,"12,34",S-0002',
+          'C,Ukázka Nábytek s.r.o.,"1,234",S-0002',
+        ].join("\n"),
+        { numberLocale: "en" },
+      ),
+      TODAY,
+    );
+    expect(plan.rows.map((row) => row.skipped)).toEqual([true, true, false]);
+    expect(plan.changes).toMatchObject([{ value: { title: "C", value: 123_400 } }]);
+  });
+
   test("deals: a lost one needs a reason from the settings", () => {
     const plan = planImport(
       sample,

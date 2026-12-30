@@ -27,7 +27,8 @@ question for the person, not a step for you.
 3. **A new quote or a revision.** When the deal has a quote (`get_deal`,
    `quotes`) and the request changes it ("one more desk", "without the
    installation"), it is the next revision: `revise_quote` with the latest
-   revision's id, then `get_quote` for the new one. Otherwise it is a new
+   revision's id, then `get_quote` for the new one. A quote that was sent or
+   approved can change no other way (`quote_frozen`). Otherwise it is a new
    quote (step 5). Ask the person when it is not clear.
 4. **Price from the price list.** `list_pricebook` and match each item of
    step 1 to an item of the price list by its name, code or description. A

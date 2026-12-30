@@ -165,6 +165,15 @@ describe("data repository template", () => {
           },
           { ...newQuote(), lines: [{ ...newQuote().lines[0], quantity: 0 }] },
           { ...newQuote(), lines: [{ ...newQuote().lines[0], discount: 1.5 }] },
+          // Decimals that floating point does not divide exactly, and one decimal too many.
+          ...[0.001, 0.1, 2.675, 10_000.005, 123_456_789.001, 999_999_999.999].map((quantity) => ({
+            ...newQuote(),
+            lines: [{ ...newQuote().lines[0], quantity }],
+          })),
+          ...[0.0005, 1.0001, 10_000.0055, 999_999.9995].map((quantity) => ({
+            ...newQuote(),
+            lines: [{ ...newQuote().lines[0], quantity }],
+          })),
         ],
       },
       {
@@ -211,6 +220,14 @@ describe("data repository template", () => {
         }).toEqual({ collection, value, ok });
       }
     }
+    // Agreeing is not enough: a quote the App saves has to pass the publication.
+    const large = { ...newQuote(), lines: [{ ...newQuote().lines[0], quantity: 10_000.005 }] };
+    expect(
+      check(
+        schema("quotes.schema.json"),
+        envelope(collections.quotes.schemaVersion, large.id, large),
+      ),
+    ).toEqual([]);
     expect(
       check(schema("deals.schema.json"), {
         schemaVersion: "deals.deal.v1",

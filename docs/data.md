@@ -98,16 +98,22 @@ was sent (`sentOn`) and approved (`approvedOn`). A line has an id, a section,
 the price list item it came from (`pricebookItemId`, optional), a name and a
 description, a `quantity` (up to three decimals), a `unit`, a `unitPrice`
 without VAT and a `discount` in basis points. A line copies its item, so a
-later change of the price list never changes a quote already written. The
-content of a superseded or cancelled quote is closed: the App refuses to save
-it (`quote_frozen`, also over the API and the tools). A superseded revision
-keeps its status too; a cancelled one can be reopened by its status.
+later change of the price list never changes a quote already written.
+
+**A quote the customer has stays as it is.** Once a revision was sent or
+approved, it keeps all it prints and is never a draft again; only its note and
+the record of the accepted terms can still be written, and a change is the
+next revision. A superseded or cancelled revision takes no change at all. The
+App refuses anything else with `quote_frozen`, also over the API and the
+tools. A superseded revision keeps its status too; a cancelled one is reopened
+by its status. A save never changes the deal, the number, the status or the days of a
+quote: the status has an operation of its own.
 
 **A draft prints the supplier and the contact as they are now**; once it has
 another status, the quote holds their copies (`supplier`, `contact`) and
 prints those, whatever changes in the settings or the contact later. The App
-takes a copy itself, when the status changes or another entity or contact is
-chosen, and never from what a caller sends. A quote sent before 0.9.0 has no
+takes the copy itself when the status changes, and never from what a caller
+sends. A quote sent before 0.9.0 has no
 copy and prints today's details until its next save or change of status.
 
 **The record of the commercial terms** (`commercialTerms` of a quote) says

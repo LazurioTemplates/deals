@@ -109,8 +109,11 @@ export function check(schema: Schema, value: unknown, at = ""): string[] {
       errors.push(`${here}: must be at most ${schema.maximum}`);
     }
     if (schema.multipleOf !== undefined) {
+      // 10000.005 / 0.001 is not whole in floating point, and is off by more the
+      // larger it is; the tolerance grows with it, as in the App's schemas (Zod).
       const ratio = value / schema.multipleOf;
-      if (Math.abs(ratio - Math.round(ratio)) > 1e-9) {
+      const tolerance = 4 * Number.EPSILON * Math.max(Math.abs(ratio), 1);
+      if (Math.abs(ratio - Math.round(ratio)) >= tolerance) {
         errors.push(`${here}: must be a multiple of ${schema.multipleOf}`);
       }
     }

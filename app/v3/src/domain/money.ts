@@ -119,17 +119,21 @@ export function sumAmounts(amounts: readonly number[]): number {
  * thousands and a dot is the decimal mark (`1,234.5`). In Czech a comma is
  * the decimal mark; a dot is one too when it is the only mark, and with both
  * the last one is (`1 234,5`, `1.234,5`, `12.5`). Spaces and non-breaking
- * spaces group thousands. Returns null for anything else or for more
- * decimals than allowed: `1 234,5` → 123450 for two decimals.
+ * spaces group thousands. A mark that groups must part thousands: `1,5` in
+ * English is refused, never read as 15. Returns null for anything else or for
+ * more decimals than allowed: `1 234,5` → 123450 for two decimals.
  */
 export function parseScaled(input: string, decimals: number, locale: Locale = "cs"): number | null {
-  let value = input.replace(/[\s  ]/g, "").replace(/^(Kč|CZK|EUR|€)|(Kč|CZK|EUR|€|%)$/gi, "");
+  let value = input
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(Kč|CZK|EUR|€)|(Kč|CZK|EUR|€|%)$/gi, "")
+    .trim();
   if (value === "") return null;
   const negative = value.startsWith("-");
-  if (negative || value.startsWith("+")) value = value.slice(1);
+  if (negative || value.startsWith("+")) value = value.slice(1).trim();
   let separator: "," | "." | null = null;
   if (locale === "en") {
-    value = value.replace(/,/g, "");
     separator = value.includes(".") ? "." : null;
     if (value.indexOf(".") !== value.lastIndexOf(".")) return null;
   } else {
@@ -146,8 +150,10 @@ export function parseScaled(input: string, decimals: number, locale: Locale = "c
     whole = value.slice(0, at);
     fraction = value.slice(at + 1);
   }
-  whole = whole.replace(/[.,]/g, "");
-  if (!/^[0-9]+$/.test(whole || "0") || !/^[0-9]*$/.test(fraction)) return null;
+  // The whole part: digits alone, or groups of three parted by one kind of mark.
+  if (!/^(?:[0-9]*|[0-9]{1,3}([ ,.])[0-9]{3}(?:\1[0-9]{3})*)$/.test(whole)) return null;
+  if (!/^[0-9]*$/.test(fraction)) return null;
+  whole = whole.replace(/[ .,]/g, "");
   if (fraction.length > decimals) {
     if (/[^0]/.test(fraction.slice(decimals))) return null;
     fraction = fraction.slice(0, decimals);

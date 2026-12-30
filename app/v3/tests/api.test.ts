@@ -608,15 +608,147 @@ describe("HTTP API of 0.2.0", () => {
     expect((await edit(await read("Q-2026-0002-r2"))).status).toBe(200);
   });
 
+  test("a sent or approved quote keeps what it offers; its note and acceptance can be written", async () => {
+    type Saved = { value: Quote; revision: string };
+    for (const status of ["active", "approved"] as const) {
+      const { call } = setup();
+      const created = (await call("POST", "/api/quotes", {
+        dealId: "D-2026-0004",
+        pricebookItemIds: ["I-0001"],
+      })) as unknown as { body: Saved };
+      const at = `/api/quotes/${created.body.value.id}`;
+      const read = async () => (await call("GET", at)).body as unknown as Saved;
+      const put = async (patch: Partial<Quote>) => {
+        const now = await read();
+        return call("PUT", at, { record: { ...now.value, ...patch }, baseRevision: now.revision });
+      };
+      const move = async (to: string) =>
+        call("POST", `${at}/status`, { status: to, baseRevision: (await read()).revision });
+      expect((await put({ title: "Ještě koncept" })).status).toBe(200);
+      expect((await move(status)).status).toBe(200);
+      const issued = await read();
+      const [line] = issued.value.lines;
+      if (!line) throw new Error("no line");
+      const rewrites: Partial<Quote>[] = [
+        { title: "Přepsáno" },
+        { lines: [{ ...line, unitPrice: line.unitPrice + 1 }] },
+        { issuedOn: "2026-01-01" },
+        { customer: { ...issued.value.customer, name: "Jiná s.r.o." } },
+        { vatRate: 1200 },
+        { changeReserve: 100 },
+        { commercialTerms: { customerScope: "b2b", termsVersion: "9.9" } },
+      ];
+      for (const patch of rewrites) {
+        expect({ patch, code: (await put(patch)).body.code }).toEqual({
+          patch,
+          code: "quote_frozen",
+        });
+      }
+      // Nor by way of a draft, straight or through a cancellation.
+      expect((await move("draft")).body.code).toBe("quote_frozen");
+      expect(await read()).toEqual(issued);
+      // What is written down after it was sent.
+      const accepted = {
+        ...issued.value.commercialTerms,
+        customerScope: "b2b" as const,
+        acceptedOn: TODAY,
+        evidence: "e-mail zákazníka",
+      };
+      expect((await put({ note: "Volat v lednu", commercialTerms: accepted })).status).toBe(200);
+      expect((await read()).value).toMatchObject({
+        note: "Volat v lednu",
+        commercialTerms: accepted,
+        lines: issued.value.lines,
+      });
+      expect((await move("cancelled")).status).toBe(200);
+      expect((await move("draft")).body.code).toBe("quote_frozen");
+      expect((await move(status)).status).toBe(200);
+      // The change goes into the next revision, which is a draft.
+      const next = (await call("POST", `${at}/revise`, {})) as unknown as { body: Saved };
+      expect(next.body.value.status).toBe("draft");
+      const edited = await call("PUT", `/api/quotes/${next.body.value.id}`, {
+        record: { ...next.body.value, title: "Druhá nabídka" },
+        baseRevision: next.body.revision,
+      });
+      expect(edited.status).toBe(200);
+    }
+  });
+
+  test("saving a quote neither moves it to another deal nor changes its status", async () => {
+    const { call } = setup();
+    const created = (await call("POST", "/api/quotes", {
+      dealId: "D-2026-0004",
+      pricebookItemIds: ["I-0001"],
+    })) as unknown as { body: { value: Quote; revision: string } };
+    const { value, revision } = created.body;
+    const deals = async () =>
+      Promise.all(
+        ["D-2026-0001", "D-2026-0004"].map(
+          async (id) => (await call("GET", `/api/deals/${id}`)).body,
+        ),
+      );
+    const before = await deals();
+    const changes: [string, Partial<Quote>][] = [
+      ["dealId", { dealId: "D-2026-0001" }],
+      ["status", { status: "approved" }],
+      ["status", { status: "active" }],
+      ["sentOn", { sentOn: TODAY }],
+      ["approvedOn", { approvedOn: TODAY }],
+      ["version", { version: 7 }],
+      ["number", { number: "Q-2026-0099" }],
+    ];
+    for (const [path, patch] of changes) {
+      const refused = await call("PUT", `/api/quotes/${value.id}`, {
+        record: { ...value, ...patch },
+        baseRevision: revision,
+      });
+      expect({ path, status: refused.status, body: refused.body }).toMatchObject({
+        path,
+        status: 422,
+        body: { code: "invalid_record", issues: [{ path }] },
+      });
+    }
+    expect((await call("GET", `/api/quotes/${value.id}`)).body).toMatchObject({ value, revision });
+    expect(await deals()).toEqual(before);
+  });
+
+  test("a new revision with an earlier issue date still sets the deal's value", async () => {
+    const { call } = setup();
+    const created = (await call("POST", "/api/quotes", {
+      dealId: "D-2026-0001",
+      pricebookItemIds: ["I-0001"],
+    })) as unknown as { body: { value: Quote } };
+    const next = (await call(
+      "POST",
+      `/api/quotes/${created.body.value.id}/revise`,
+      {},
+    )) as unknown as { body: { value: Quote; revision: string } };
+    const { value, revision } = next.body;
+    await call("PUT", `/api/quotes/${value.id}`, {
+      record: {
+        ...value,
+        issuedOn: "2020-01-01",
+        lines: value.lines.map((line) => ({ ...line, quantity: 5 })),
+      },
+      baseRevision: revision,
+    });
+    expect((await call("GET", "/api/deals/D-2026-0001")).body).toMatchObject({
+      value: { value: 5 * 1_290_000 },
+    });
+  });
+
   test("a quote with an amount too large to count is refused with the line's field", async () => {
     const { call } = setup();
-    const opened = (await call("GET", "/api/quotes/Q-2026-0002-r1")).body as unknown as {
-      value: Quote;
-      revision: string;
-    };
+    // A draft: a sent one refuses any change of its lines.
+    const created = await call("POST", "/api/quotes", {
+      dealId: "D-2026-0004",
+      pricebookItemIds: ["I-0001"],
+    });
+    const opened = created.body as unknown as { value: Quote; revision: string };
+    const at = `/api/quotes/${opened.value.id}`;
     const line = opened.value.lines[0] as Quote["lines"][number];
     const save = (lines: Quote["lines"]) =>
-      call("PUT", "/api/quotes/Q-2026-0002-r1", {
+      call("PUT", at, {
         record: { ...opened.value, lines },
         baseRevision: opened.revision,
       });
@@ -630,8 +762,8 @@ describe("HTTP API of 0.2.0", () => {
     const sum = await save([most, { ...most, id: "l99" }]);
     expect(sum.status).toBe(422);
     expect(sum.body).toMatchObject({ code: "invalid_record", issues: [{ path: "lines" }] });
-    // Nothing was written, not even a draft.
-    expect(await call("GET", "/api/quotes/Q-2026-0002-r1")).toMatchObject({ body: opened });
+    // Nothing was written over it.
+    expect(await call("GET", at)).toMatchObject({ body: opened });
   });
 
   test("a sent quote keeps the supplier and the contact it was sent with", async () => {

@@ -4,23 +4,38 @@
 
 ### For whoever runs it
 
-- **The data repository** takes one changed schema,
-  `schemas/quotes.schema.json`, before the App of this release writes to it:
-  its validator refuses the two new fields of a quote without it. No migration
-  and no other change.
+- **The data repository** takes two changed files,
+  `schemas/quotes.schema.json` and `scripts/validate.ts`, before the App of
+  this release writes to it: its validator refuses the two new fields of a
+  quote without the first, and some quantities the App saves (`10000.005`)
+  without the second. No migration and no other change.
 - The API and the tools for agents refuse some writes they accepted before:
   `quote_frozen`, `payment_settled`, `value_follows_quote` and
   `currency_in_use`, all 409. The texts say what to do instead.
+- **A sent or approved quote changes only as a new revision.** Whoever edited
+  one in place finds its fields closed; the internal note and the acceptance
+  of the terms stay open.
 
 ### Fixed
 
-- **A quote already sent stays as it was sent.** A superseded or cancelled
-  quote could be rewritten through the API and the tool `save_quote`, and a
-  superseded one turned back into a draft in the list of quotes; both are
-  refused now. Its print followed later changes of the supplier in Settings
+- **A quote already sent stays as it was sent.** A sent or approved quote
+  could be edited in place, a superseded or cancelled one rewritten through
+  the API and the tool `save_quote`, and any of them turned back into a draft
+  in the list of quotes; all of it is refused now. Its print followed later changes of the supplier in Settings
   and of the contact; a quote that is no longer a draft now holds a copy of
   both (`supplier`, `contact`). One sent before this release gets its copy
   with its next save or change of status.
+- Saving a quote no longer moves it to another deal or changes its status:
+  the first left the old deal naming a quote it did not have, the second an
+  approved quote without its day and without the deal following it.
+- The new revision of a quote sets the deal's value even with an earlier issue
+  date than the one before it.
+- An amount whose mark does not part thousands is refused: `1,5` in English
+  was read as 15.00 and `12,34` as 1,234.00, in a quote and in an import.
+- The note of a month changed by somebody else during its editing is no longer
+  overwritten: the page says so and the save is refused.
+- The validator of the data repository no longer refuses a large quantity with
+  three decimals that the App had saved.
 - **An invoiced or paid payment is not lost.** Winning a deal again with new
   payments, reopening it, or editing its plan could drop the payment or move
   it under its invoice. Every write refuses that until the invoice is taken

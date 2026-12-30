@@ -6,6 +6,7 @@ import {
   type CommercialTerms,
   CUSTOMER_SCOPES,
   excessiveAmounts,
+  isIssued,
   nextLineId,
   type Quote,
   type QuoteLine,
@@ -399,7 +400,8 @@ function withoutUndefined<T extends Record<string, unknown>>(value: T): T {
  * null while `problemsOf` finds something wrong.
  */
 export function buildQuote(base: Quote, form: QuoteForm, locale: Locale): Quote | null {
-  if (problemsOf(form, locale).any) return null;
+  const issued = isIssued(base);
+  if (!issued && problemsOf(form, locale).any) return null;
   const lines = form.lines.map((line) => parsedLine(line, locale) as QuoteLine);
   const address = withoutUndefined({
     street: optional(form.customer.street),
@@ -440,6 +442,15 @@ export function buildQuote(base: Quote, form: QuoteForm, locale: Locale): Quote 
     base.commercialTerms !== undefined ||
     commercial.customerScope !== "unresolved" ||
     Object.keys(commercial).length > 1;
+  const recorded = {
+    ...(commercialSet ? { commercialTerms: commercial } : {}),
+    ...(optional(form.note) ? { note: form.note.trim() } : {}),
+  };
+  if (issued) {
+    // What the customer got stays exactly as it is stored.
+    const { commercialTerms: _terms, note: _note, ...offered } = base;
+    return { ...offered, ...recorded };
+  }
   const reserve = form.changeReserve.trim() ? parseAmount(form.changeReserve, locale) : 0;
   const {
     validUntil: _validUntil,
@@ -466,7 +477,6 @@ export function buildQuote(base: Quote, form: QuoteForm, locale: Locale): Quote 
     lines,
     ...(reserve ? { changeReserve: reserve } : {}),
     ...(Object.keys(terms).length > 0 ? { terms } : {}),
-    ...(commercialSet ? { commercialTerms: commercial } : {}),
-    ...(optional(form.note) ? { note: form.note.trim() } : {}),
+    ...recorded,
   };
 }

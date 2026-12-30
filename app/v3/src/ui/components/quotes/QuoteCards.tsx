@@ -22,6 +22,7 @@ export function QuoteSummary({
   totals,
   problems,
   currency,
+  closed,
   children,
 }: {
   form: QuoteForm;
@@ -30,6 +31,8 @@ export function QuoteSummary({
   totals: QuoteTotals | null;
   problems: QuoteProblems;
   currency: string;
+  /** What the quote offers takes no input: it was sent or approved. */
+  closed: boolean;
   children?: React.ReactNode;
 }) {
   const t = useT();
@@ -77,7 +80,7 @@ export function QuoteSummary({
           )}
         </p>
       ) : null}
-      <div className="quote-summary-fields">
+      <fieldset className="quote-summary-fields" disabled={closed}>
         <Field
           label={t("Sazba DPH (%)", "VAT rate (%)")}
           error={problems.vatRate ? t("0 až 100.", "0 to 100.") : undefined}
@@ -119,7 +122,7 @@ export function QuoteSummary({
             onChange={(event) => update({ changeReserve: event.target.value })}
           />
         </Field>
-      </div>
+      </fieldset>
       <dl className="quote-totals">
         <div className="quote-totals-strong">
           <dt>{t("Plánovací rozpočet", "Planning budget")}</dt>
@@ -174,8 +177,19 @@ export function QuoteTermsCard({ form, update }: { form: QuoteForm; update: Patc
   );
 }
 
-/** „Obchodní podmínky“: which terms the quote offers and how the customer accepted them. */
-export function CommercialTermsCard({ form, update }: { form: QuoteForm; update: Patch }) {
+/**
+ * „Obchodní podmínky“: which terms the quote offers and how the customer
+ * accepted them. The version and the link print, so they close with the quote.
+ */
+export function CommercialTermsCard({
+  form,
+  update,
+  closed,
+}: {
+  form: QuoteForm;
+  update: Patch;
+  closed: boolean;
+}) {
   const t = useT();
   const commercial = form.commercial;
   const set = (patch: Partial<QuoteForm["commercial"]>) =>
@@ -201,6 +215,7 @@ export function CommercialTermsCard({ form, update }: { form: QuoteForm; update:
         <Field label={t("Verze podmínek", "Terms version")}>
           <input
             value={commercial.termsVersion}
+            disabled={closed}
             onChange={(event) => set({ termsVersion: event.target.value })}
           />
         </Field>
@@ -208,6 +223,7 @@ export function CommercialTermsCard({ form, update }: { form: QuoteForm; update:
           <input
             type="url"
             value={commercial.termsUrl}
+            disabled={closed}
             inputMode="url"
             onChange={(event) => set({ termsUrl: event.target.value })}
           />

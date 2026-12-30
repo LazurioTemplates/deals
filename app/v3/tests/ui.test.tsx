@@ -8,12 +8,13 @@ import type { DataSet } from "../src/domain/collections.ts";
 import type { Company } from "../src/domain/company.ts";
 import type { Contact } from "../src/domain/contact.ts";
 import type { Deal } from "../src/domain/deal.ts";
-import type { Quote } from "../src/domain/quote.ts";
+import { offeredContent, type Quote } from "../src/domain/quote.ts";
 import type { Locale } from "../src/i18n/locale.ts";
 import { createApi } from "../src/server/api.ts";
 import { type AppData, detailKey, loadAppData } from "../src/ui/App.tsx";
 import { ApiError, api, type Stored } from "../src/ui/api.ts";
 import { englishModel } from "../src/ui/components/DraftCard.tsx";
+import { noteDrift } from "../src/ui/components/forecast/MonthPanel.tsx";
 import { PaymentPlanEditor } from "../src/ui/components/PaymentPlanEditor.tsx";
 import { QuoteSummary } from "../src/ui/components/quotes/QuoteCards.tsx";
 import { QuoteLines } from "../src/ui/components/quotes/QuoteLines.tsx";
@@ -340,7 +341,7 @@ describe("ARES on a company's page", () => {
 
 describe("a quote with an amount too large to count", () => {
   const data = appData("cs");
-  const quote = data.quotes.find((entry) => entry.value.id === "Q-2026-0001-r2")?.value as Quote;
+  const quote = data.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
   const formOf = (lines: { quantity: string; unitPrice: string }[]): QuoteForm => {
     const form = quoteFormOf(quote, "cs");
     const first = form.lines[0] as LineForm;
@@ -369,6 +370,7 @@ describe("a quote with an amount too large to count", () => {
           totals={previewTotals(form, "cs")}
           problems={problemsOf(form, "cs")}
           currency="CZK"
+          closed={false}
         />
       </>,
     );
@@ -395,6 +397,12 @@ describe("a quote with an amount too large to count", () => {
     expect(problemsOf(form, "cs")).toEqual({ lines: {}, any: true, total: true });
     expect(buildQuote(quote, form, "cs")).toBeNull();
     expect(card(form)).toContain("Součet položek je víc než");
+  });
+
+  test("a price with a misplaced comma is no amount in English", () => {
+    const line = (unitPrice: string) => formOf([{ quantity: "1", unitPrice }]);
+    expect(problemsOf(line("1,5"), "en").lines).toEqual({ l1: { unitPrice: true } });
+    expect(problemsOf(line("1,234.50"), "en").lines).toEqual({});
   });
 
   test("a price beyond the limit is no amount", () => {
@@ -429,6 +437,48 @@ describe("what the page keeps from being lost", () => {
     // A draft follows the settings.
     const draft = data.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
     expect(render("cs", <QuotePrintPage data={later} id={draft.id} />)).toContain("Přejmenovaná");
+  });
+
+  test("a sent quote takes only its note and the acceptance of its terms", () => {
+    const sent = data.quotes.find((entry) => entry.value.id === "Q-2026-0001-r2")?.value as Quote;
+    const form = quoteFormOf(sent, "cs");
+    const built = buildQuote(
+      sent,
+      {
+        ...form,
+        title: "Přepsáno",
+        vatRate: "x",
+        note: "Volat v lednu",
+        commercial: { ...form.commercial, evidence: "e-mail" },
+      },
+      "cs",
+    );
+    expect(built).toMatchObject({ note: "Volat v lednu", commercialTerms: { evidence: "e-mail" } });
+    expect(offeredContent(built as Quote)).toEqual(offeredContent(sent));
+    const page = (id: string) =>
+      render("cs", <QuotePage data={data} id={id} onChanged={changed} />);
+    const draft = data.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
+    expect(page(sent.id)).toContain("Nabídku už zákazník má");
+    expect(page(sent.id)).toContain('<fieldset class="form-fieldset" disabled="">');
+    expect(page(draft.id)).not.toContain("Nabídku už zákazník má");
+    expect(page(draft.id)).not.toContain('<fieldset class="form-fieldset" disabled="">');
+    // The list offers a sent quote no way back to a draft.
+    const list = render("cs", <QuoteListPage data={data} onChanged={changed} />);
+    const choices = (id: string) =>
+      new RegExp(`Status|Stav nabídky ${id}"[^>]*>(.*?)</select>`).exec(list)?.[1] ?? "";
+    expect(choices(draft.id)).toContain('value="draft"');
+    expect(choices(sent.id)).toContain('value="approved"');
+    expect(choices(sent.id)).not.toContain('value="draft"');
+  });
+
+  test("a month's note changed by somebody else is a conflict, not an update", () => {
+    const at = (revision: string) => ({ value: { id: "2026-12", text: "x" }, revision });
+    expect(noteDrift(at("r1"), at("r1"))).toBe("none");
+    expect(noteDrift(undefined, undefined)).toBe("none");
+    expect(noteDrift(at("r1"), at("r2"))).toBe("changed");
+    // Written meanwhile in a month that had none, and removed meanwhile.
+    expect(noteDrift(undefined, at("r1"))).toBe("changed");
+    expect(noteDrift(at("r1"), undefined)).toBe("gone");
   });
 
   test("another price list item takes its own description, the person's own stays", () => {

@@ -94,10 +94,16 @@ your entry and role and whether you may change data.
   the `base_revision` the agent read; a record changed since is refused with
   `record_changed` and its `current_revision`. Read it again, tell the person
   what changed and redo the change only when it still holds.
-- **A superseded or cancelled quote is closed.** `save_quote` refuses it with
-  `quote_frozen`; write the change into a new revision (`revise_quote`).
-  `set_quote_status` reopens a cancelled one on the person's word, never a
-  superseded one.
+- **A quote the customer has is closed.** Once it was sent or approved,
+  `save_quote` takes only its `note` and the acceptance in `commercialTerms`
+  (`acceptedOn`, `evidence`, `choices`, `note`) and refuses the rest with
+  `quote_frozen`; write the change into a new revision (`revise_quote`). A
+  superseded or cancelled one takes nothing. `set_quote_status` reopens a
+  cancelled one on the person's word, never a superseded one, and returns
+  none that was sent or approved to `draft`.
+- **`save_quote` changes neither the deal nor the status.** Another `dealId`,
+  `number`, `version`, `status`, `sentOn` or `approvedOn` is refused with
+  `invalid_record`; the status changes with `set_quote_status`.
 - **A won deal's value is its quote's.** While the deal has a quote with a
   line, `move_deal_stage` refuses another `value` with `value_follows_quote`:
   change the quote first, or use its value.

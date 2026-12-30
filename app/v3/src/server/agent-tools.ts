@@ -172,12 +172,12 @@ export const TOOL_DESCRIPTIONS = {
     "Creates a new quote of a deal (revision 1, status draft) as a draft: the customer from the deal's company, the defaults of the settings and lines from the price list (items) with quantity and discount. The deal's value then follows the quote. It sends nothing to the customer.",
   ),
   save_quote: localized(
-    "Uloží celou revizi nabídky (record z get_quote, upravený) jako koncept, z revize záznamu, ze které agent vycházel. Nahrazenou ani zrušenou nabídku neuloží (quote_frozen). Zákazníkovi nic neposílá.",
-    "Saves a whole revision of a quote (the record from get_quote, changed) as a draft, from the record revision the agent started from. A superseded or cancelled quote is refused (quote_frozen). It sends nothing to the customer.",
+    "Uloží celou revizi nabídky (record z get_quote, upravený) jako koncept, z revize záznamu, ze které agent vycházel. U odeslané nebo schválené uloží jen interní poznámku a záznam o přijetí podmínek, nahrazenou ani zrušenou neuloží (quote_frozen); změnu nabídky zapiš do nové revize (revise_quote). Obchodní případ ani stav nemění. Zákazníkovi nic neposílá.",
+    "Saves a whole revision of a quote (the record from get_quote, changed) as a draft, from the record revision the agent started from. Of a sent or approved quote it saves only the internal note and the record of the accepted terms, of a superseded or cancelled one nothing (quote_frozen); write a change of the offer into a new revision (revise_quote). It changes neither the deal nor the status. It sends nothing to the customer.",
   ),
   set_quote_status: localized(
-    "Změní stav nabídky jako koncept: active zapíše den odeslání (jen když ji člověk opravdu poslal), approved den schválení a nabídka se stane hlavní nabídkou případu, cancelled ji zruší. Nahrazené revizi (superseded) stav změnit nejde (quote_frozen). Nic neposílá.",
-    "Changes the status of a quote as a draft: active records the day it was sent (only when the person really sent it), approved the day it was approved and makes it the deal's primary quote, cancelled cancels it. The status of a superseded revision cannot change (quote_frozen). It sends nothing.",
+    "Změní stav nabídky jako koncept: active zapíše den odeslání (jen když ji člověk opravdu poslal), approved den schválení a nabídka se stane hlavní nabídkou případu, cancelled ji zruší. Nahrazené revizi (superseded) stav změnit nejde a odeslaná nebo schválená se nevrací na koncept (quote_frozen). Nic neposílá.",
+    "Changes the status of a quote as a draft: active records the day it was sent (only when the person really sent it), approved the day it was approved and makes it the deal's primary quote, cancelled cancels it. The status of a superseded revision cannot change, and a sent or approved quote is no draft again (quote_frozen). It sends nothing.",
   ),
   revise_quote: localized(
     "Založí další revizi nabídky jako koncept, zkopírovanou z poslední revize téhož čísla; aktivní poslední revize se tím nahradí (superseded).",

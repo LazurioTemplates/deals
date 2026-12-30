@@ -103,6 +103,10 @@
   gap: var(--ds-space-24);
 }
 
+.quote-page > .ds-alert {
+  margin-bottom: var(--ds-space-16);
+}
+
 .quote-main,
 .quote-aside {
   min-width: 0;
@@ -571,7 +575,10 @@
 .quote-summary-fields {
   display: grid;
   gap: var(--ds-space-12);
-  margin-bottom: var(--ds-space-16);
+  min-width: 0;
+  margin: 0 0 var(--ds-space-16);
+  border: 0;
+  padding: 0;
 }
 
 .quote-save {

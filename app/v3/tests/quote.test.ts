@@ -184,6 +184,29 @@ describe("the quote a deal follows", () => {
     expect(primaryQuote(deal("D-2026-0001"), sample.quotes)).toBeUndefined();
   });
 
+  test("of one quote the latest live revision counts, whatever its dates are", () => {
+    const first = { ...newQuote("Q-2026-0009-r1"), issuedOn: "2026-12-01" };
+    const second = {
+      ...newQuote("Q-2026-0009-r2"),
+      number: first.number,
+      version: 2,
+      issuedOn: "2026-01-01",
+    };
+    const of = deal(first.dealId);
+    expect(primaryQuote(of, [first, second])?.id).toBe(second.id);
+    const approved = [first, second].map((entry) => ({ ...entry, status: "approved" as const }));
+    expect(primaryQuote(of, approved)?.id).toBe(second.id);
+    // A cancelled revision leaves the one before it.
+    expect(primaryQuote(of, [first, { ...second, status: "cancelled" }])?.id).toBe(first.id);
+    // Between two quotes the later one counts.
+    const other = {
+      ...newQuote("Q-2026-0010-r1"),
+      number: "Q-2026-0010",
+      issuedOn: "2026-06-01",
+    };
+    expect(primaryQuote(of, [first, second, other])?.id).toBe(other.id);
+  });
+
   test("the deal's value is the primary quote's subtotal once it has a line", () => {
     expect(valueFromQuotes(deal("D-2026-0002"), sample.quotes)).toBe(39_400_000);
     expect(valueFromQuotes(deal("D-2026-0002", "Q-2026-0001-r1"), sample.quotes)).toBe(40_960_000);
