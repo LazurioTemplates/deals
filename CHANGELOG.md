@@ -66,8 +66,10 @@
   the skill `weekly-pipeline-review` reads them there; those of last year were
   missing.
 - Texts: the notice on a draft's print no longer asks to mark the quote as
-  sent before it is, `docs/adoption.md` no longer promises an import of the
-  price list, and the description of the App says what the forecast is.
+  sent before it is, and the description of the App says what the forecast is.
+  `docs/adoption.md` and Getting started no longer promise an import of the
+  price list. The agent has no tool to write the settings, the salespeople and
+  the price list, so their steps ask it to prepare them for the person to enter.
 
 ## 0.8.1 — 2026-12-30
 

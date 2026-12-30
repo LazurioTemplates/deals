@@ -11,6 +11,7 @@ import type { Deal } from "../src/domain/deal.ts";
 import { offeredContent, type Quote } from "../src/domain/quote.ts";
 import type { Locale } from "../src/i18n/locale.ts";
 import { createApi } from "../src/server/api.ts";
+import { IMPORT_KINDS } from "../src/service/import.ts";
 import { type AppData, detailKey, loadAppData } from "../src/ui/App.tsx";
 import { ApiError, api, type Stored } from "../src/ui/api.ts";
 import { englishModel } from "../src/ui/components/DraftCard.tsx";
@@ -37,6 +38,7 @@ import {
   openForm,
   type RecordForm,
 } from "../src/ui/edit.tsx";
+import { startSteps } from "../src/ui/getting-started.ts";
 import { formatIn, LocaleContext } from "../src/ui/i18n.tsx";
 import { CompanyListPage } from "../src/ui/pages/CompanyListPage.tsx";
 import { CompanyPage, companyFormOf, submitCompany } from "../src/ui/pages/CompanyPage.tsx";
@@ -309,6 +311,21 @@ describe("Getting started on the overview", () => {
     }
     expect(html).toContain('data-ds-copy="Nahrál jsem export z našeho dosavadního CRM');
     expect(html).toContain('href="#/import"');
+  });
+
+  test("a step leads to Import only for what Import takes", () => {
+    for (const locale of ["cs", "en"] as const) {
+      const steps = startSteps(appDataOf(emptyData(locale)), locale);
+      const to = Object.fromEntries(steps.map((step) => [step.id, step.action?.href]));
+      expect(to).toEqual({
+        company: "#/settings",
+        salespeople: "#/salespeople",
+        pricebook: "#/pricebook",
+        deals: "#/import",
+        mail: undefined,
+      });
+    }
+    expect([...IMPORT_KINDS]).toEqual(["companies", "contacts", "deals"]);
   });
 
   test("a step ticks itself off by the data, and a finished list does not show", () => {
