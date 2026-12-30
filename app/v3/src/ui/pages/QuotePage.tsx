@@ -2,6 +2,7 @@ import { Alert, Button, Dialog } from "design-system/react";
 import { useState } from "react";
 import { canonicalJson } from "../../domain/canonical.ts";
 import { isFrozen, isIssued, isLive, type Quote, type QuoteStatus } from "../../domain/quote.ts";
+import type { Locale } from "../../i18n/locale.ts";
 import type { AppData } from "../App.tsx";
 import { api, type Stored } from "../api.ts";
 import { Field, PageHeader } from "../components/common.tsx";
@@ -25,6 +26,27 @@ import { QuoteStatusBadge } from "../labels.tsx";
 import { useLookups } from "../lookups.ts";
 import { href, navigate } from "../routes.ts";
 import { useCanWrite } from "../write.tsx";
+
+/** Saves the form over the quote it came from; null, and nothing sent, while the form has a problem. */
+export async function submitQuote(
+  base: Stored<Quote>,
+  form: QuoteForm,
+  locale: Locale,
+): Promise<Stored<Quote> | null> {
+  const record = buildQuote(base.value, form, locale);
+  return record ? api.saveQuote(record, base.revision) : null;
+}
+
+/** Opens the preview, which shows what is stored, only once the form is saved and loaded again. */
+export async function previewQuote(
+  save: () => Promise<Stored<Quote> | null>,
+  reload: () => Promise<void>,
+  open: () => void,
+): Promise<void> {
+  if (!(await save())) return;
+  await reload();
+  open();
+}
 
 /**
  * The editor of one revision of a quote. A sent or approved one takes only the
@@ -98,10 +120,8 @@ export function QuotePage({
     if (!base) return null;
     if (!touched) return current ?? base;
     setTried(true);
-    const record = buildQuote(base.value, form, locale);
-    if (!record) return null;
-    const saved = await api.saveQuote(record, base.revision);
-    edit.saved(saved, form);
+    const saved = await submitQuote(base, form, locale);
+    if (saved) edit.saved(saved, form);
     return saved;
   }
 
@@ -125,12 +145,9 @@ export function QuotePage({
     });
 
   const preview = () =>
-    run("preview", async () => {
-      const saved = await saveIfTouched();
-      if (!saved) return;
-      await onChanged();
-      navigate({ page: "quote-print", id: quote.id });
-    });
+    run("preview", () =>
+      previewQuote(saveIfTouched, onChanged, () => navigate({ page: "quote-print", id: quote.id })),
+    );
 
   const changeStatus = (status: QuoteStatus) =>
     run(status, async () => {

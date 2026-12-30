@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { deriveDraftPanel } from "@lazurio/repository-db";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import manifest from "../package.json";
 import { createMemoryStore } from "../src/data/memory-store.ts";
 import type { DealsStore } from "../src/data/store.ts";
 import type { DataSet } from "../src/domain/collections.ts";
@@ -15,7 +16,7 @@ import { IMPORT_KINDS } from "../src/service/import.ts";
 import { type AppData, detailKey, loadAppData } from "../src/ui/App.tsx";
 import { ApiError, api, type Stored } from "../src/ui/api.ts";
 import { englishModel } from "../src/ui/components/DraftCard.tsx";
-import { noteDrift } from "../src/ui/components/forecast/MonthPanel.tsx";
+import { noteDrift, submitNote } from "../src/ui/components/forecast/MonthPanel.tsx";
 import { PaymentPlanEditor } from "../src/ui/components/PaymentPlanEditor.tsx";
 import { QuoteSummary } from "../src/ui/components/quotes/QuoteCards.tsx";
 import { QuoteLines } from "../src/ui/components/quotes/QuoteLines.tsx";
@@ -51,11 +52,12 @@ import { ImportPage, readTable } from "../src/ui/pages/ImportPage.tsx";
 import { OverviewPage } from "../src/ui/pages/OverviewPage.tsx";
 import { PricebookPage } from "../src/ui/pages/PricebookPage.tsx";
 import { QuoteListPage } from "../src/ui/pages/QuoteListPage.tsx";
-import { QuotePage } from "../src/ui/pages/QuotePage.tsx";
+import { previewQuote, QuotePage, submitQuote } from "../src/ui/pages/QuotePage.tsx";
 import { QuotePrintPage } from "../src/ui/pages/QuotePrintPage.tsx";
 import { SalespeopleListPage } from "../src/ui/pages/SalespeopleListPage.tsx";
 import { SalespersonPage } from "../src/ui/pages/SalespersonPage.tsx";
 import {
+  changeLanguage,
   freshId,
   SettingsPage,
   settingsFormOf,
@@ -488,6 +490,21 @@ describe("what the page keeps from being lost", () => {
     expect(choices(sent.id)).not.toContain('value="draft"');
   });
 
+  test("a change of the language asks before it loses unsaved settings", () => {
+    const calls: string[] = [];
+    const choose = (unsaved: boolean) =>
+      changeLanguage(
+        "en",
+        unsaved,
+        (next) => calls.push(`ask ${next}`),
+        (next) => calls.push(`change ${next}`),
+      );
+    choose(true);
+    expect(calls).toEqual(["ask en"]);
+    choose(false);
+    expect(calls).toEqual(["ask en", "change en"]);
+  });
+
   test("a month's note changed by somebody else is a conflict, not an update", () => {
     const at = (revision: string) => ({ value: { id: "2026-12", text: "x" }, revision });
     expect(noteDrift(at("r1"), at("r1"))).toBe("none");
@@ -496,6 +513,21 @@ describe("what the page keeps from being lost", () => {
     // Written meanwhile in a month that had none, and removed meanwhile.
     expect(noteDrift(undefined, at("r1"))).toBe("changed");
     expect(noteDrift(at("r1"), undefined)).toBe("gone");
+  });
+
+  test("the print of a draft asks to mark it as sent only after it was sent", () => {
+    const [cs, en] = (["cs", "en"] as const).map((locale) => {
+      const page = appData(locale);
+      const draft = page.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
+      return render(locale, <QuotePrintPage data={page} id={draft.id} />);
+    });
+    expect(cs).toContain("Jako odeslanou ji v editoru označte, až ji opravdu pošlete.");
+    expect(en).toContain("Mark it as sent in the editor once you have really sent it");
+  });
+
+  test("the App's description names no weighted forecast, which it does not have", () => {
+    expect(manifest.lazurio.runtime.description).toMatch(/forecast/i);
+    expect(JSON.stringify(manifest)).not.toMatch(/weighted|vážen/i);
   });
 
   test("another price list item takes its own description, the person's own stays", () => {
@@ -741,6 +773,54 @@ describe("a form over a record that changes meanwhile", () => {
     colleagues: (value: T) => unknown;
     submit: (data: AppData, base: Stored<T> | undefined, form: F) => Promise<Stored<T>>;
   }
+
+  test("a month's note is saved from the revision its editing began on", async () => {
+    const noteOf = (from: AppData) =>
+      from.forecastNotes.find((entry) => entry.value.id === "2026-12");
+    const edit = { base: noteOf(await loadAppData()), text: "Rozepsáno" };
+    const colleague = { id: "2026-12", text: "Poznámka kolegy" };
+    await store.save("forecastNotes", colleague, edit.base?.revision ?? null);
+    // Another action loads the data again under the open text.
+    const now = noteOf(await loadAppData());
+    expect(noteDrift(edit.base, now)).toBe("changed");
+    const refused = await submitNote("2026-12", edit).catch((error: unknown) => error);
+    expect(refused).toMatchObject({ code: "record_changed", currentRevision: now?.revision });
+    expect(noteOf(await loadAppData())?.value.text).toBe("Poznámka kolegy");
+    // A month that had no note when the editing began is no different.
+    const first = { base: undefined, text: "Rozepsáno" };
+    await store.save("forecastNotes", { ...colleague, id: "2027-03" }, null);
+    expect(await submitNote("2027-03", first).catch((error: unknown) => error)).toMatchObject({
+      code: "record_changed",
+    });
+    // From the note stored now it goes through.
+    await submitNote("2026-12", { base: now, text: " Po dohodě " });
+    expect(noteOf(await loadAppData())?.value.text).toBe("Po dohodě");
+  });
+
+  test("a preview opens over the saved edits, and not at all while they cannot be saved", async () => {
+    const quoteOf = (from: AppData) =>
+      from.quotes.find((entry) => entry.value.status === "draft") as Stored<Quote>;
+    const base = quoteOf(await loadAppData());
+    const typed = { ...quoteFormOf(base.value, "cs"), title: "Nový název" };
+    let page = await loadAppData();
+    const printed: string[] = [];
+    const preview = (form: QuoteForm) =>
+      previewQuote(
+        () => submitQuote(base, form, "cs"),
+        async () => {
+          page = await loadAppData();
+        },
+        () => {
+          printed.push(render("cs", <QuotePrintPage data={page} id={base.value.id} />));
+        },
+      );
+    await preview({ ...typed, title: " " });
+    expect(printed).toEqual([]);
+    expect(quoteOf(await loadAppData())).toEqual(base);
+    await preview(typed);
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toContain("Nový název");
+  });
 
   const f = formatIn("cs", "CZK");
   const deal: Case<Deal, ReturnType<typeof dealFormOf>> = {

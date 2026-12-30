@@ -1050,6 +1050,17 @@ export function SettingsPage({
   );
 }
 
+/** A chosen language takes effect at once, unless it would lose unsaved settings: then it asks. */
+export function changeLanguage(
+  next: LocaleChoice,
+  unsaved: boolean,
+  ask: (next: LocaleChoice) => void,
+  change: (next: LocaleChoice) => void,
+): void {
+  if (unsaved) ask(next);
+  else change(next);
+}
+
 /**
  * The language of the App for the person in this browser: Czech, English or
  * the language of their Lazurio profile. It is theirs alone, takes effect at
@@ -1087,7 +1098,7 @@ function LanguageChoice({ unsaved }: { unsaved: boolean }) {
           { value: "en", label: "English" },
         ]}
         // The App starts again, which would lose what is typed in the form below.
-        onChange={(next) => (unsaved ? setAsked(next) : choose(next))}
+        onChange={(next) => changeLanguage(next, unsaved, setAsked, choose)}
       />
       {asked ? (
         <Dialog

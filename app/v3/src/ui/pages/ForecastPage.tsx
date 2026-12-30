@@ -23,7 +23,7 @@ import {
 } from "../components/forecast/ForecastDialogs.tsx";
 import { ForecastSummary } from "../components/forecast/ForecastSummary.tsx";
 import { MonthChart } from "../components/forecast/MonthChart.tsx";
-import { MonthPanel, type RowActions } from "../components/forecast/MonthPanel.tsx";
+import { MonthPanel, type RowActions, submitNote } from "../components/forecast/MonthPanel.tsx";
 import { DEALS, useFormat, useT } from "../i18n.tsx";
 import { readLocal, useLookups, writeLocal } from "../lookups.ts";
 import { href } from "../routes.ts";
@@ -199,8 +199,7 @@ export function ForecastPage({
       row.entryId && setDialog({ kind: "entry", entryId: row.entryId, month: row.month }),
     removeEntry: (row) => row.entryId && setDialog({ kind: "remove", entryId: row.entryId }),
     addRow: (month) => setDialog({ kind: "entry", entryId: null, month }),
-    saveNote: (month, text, revision) =>
-      run(`notes/${month}`, () => api.saveForecastNote(month, text, revision)),
+    saveNote: (month, edit) => run(`notes/${month}`, () => submitNote(month, edit)),
   };
 
   const filtered =
