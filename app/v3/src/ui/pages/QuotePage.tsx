@@ -118,6 +118,14 @@ export function QuotePage({
       await onChanged();
     });
 
+  const preview = () =>
+    run("preview", async () => {
+      const saved = await saveIfTouched();
+      if (!saved) return;
+      await onChanged();
+      navigate({ page: "quote-print", id: quote.id });
+    });
+
   const changeStatus = (status: QuoteStatus) =>
     run(status, async () => {
       const saved = await saveIfTouched();
@@ -207,13 +215,26 @@ export function QuotePage({
                 {t("Uložit do konceptu", "Save to the draft")}
               </Button>
             ) : null}
-            <Button
-              variant={touched ? "secondary" : "primary"}
-              icon="page"
-              href={href({ page: "quote-print", id: quote.id })}
-            >
-              {t("Náhled a tisk", "Preview and print")}
-            </Button>
+            {touched && !locked ? (
+              // The preview shows what is saved, so the changes are saved first.
+              <Button
+                variant="secondary"
+                icon="page"
+                busy={busy === "preview"}
+                disabled={busy !== null}
+                onClick={() => void preview()}
+              >
+                {t("Uložit a zobrazit náhled", "Save and preview")}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                icon="page"
+                href={href({ page: "quote-print", id: quote.id })}
+              >
+                {t("Náhled a tisk", "Preview and print")}
+              </Button>
+            )}
             {statusActions}
           </>
         }
@@ -455,7 +476,7 @@ export function QuotePage({
               update={update}
               totals={totals}
               problems={problems}
-              currency={settings.currency}
+              currency={quote.currency}
             >
               {canWrite && !frozen ? (
                 <div className="quote-save">

@@ -5,6 +5,9 @@ record:
     customerScope: b2b
     termsUrl: https://example.com/terms
     termsVersion: 2026-01
+  contact:
+    email: riley.model@model-logistics.example
+    name: Riley Model
   contactId: P-0003
   currency: CZK
   customer:
@@ -42,6 +45,18 @@ record:
       label: Service and support
   sentOn: 2026-11-10
   status: active
+  supplier:
+    address:
+      city: Prague
+      country: Czechia
+      postalCode: 110 00
+      street: 12 Example Street
+    bankAccount: 000000-0000000000/0000
+    email: office@example.com
+    id: trade
+    name: Example Trading Ltd
+    phone: +420 000 000 000
+    website: https://example.com
   terms:
     payments: |-
       ## Payments

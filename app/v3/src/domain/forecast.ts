@@ -90,6 +90,8 @@ export interface Forecast {
   total: ForecastAmounts;
   /** The rows of the year, by month and then title. */
   rows: ForecastRow[];
+  /** Every overdue row of any year, the longest overdue first. */
+  overdue: ForecastRow[];
   unassigned: UnassignedDeal[];
   groups: { owner: ForecastGroup[]; dealType: ForecastGroup[]; billingEntity: ForecastGroup[] };
 }
@@ -264,6 +266,9 @@ export function forecast(data: DataSet, options: ForecastOptions): Forecast {
     quarters,
     total: amountsOf(rows),
     rows,
+    overdue: all
+      .filter((row) => row.state === "overdue")
+      .sort((left, right) => (left.dueOn ?? "").localeCompare(right.dueOn ?? "")),
     unassigned,
     groups: {
       owner: groupBy(rows, (row) => row.ownerId, ownerOrder),

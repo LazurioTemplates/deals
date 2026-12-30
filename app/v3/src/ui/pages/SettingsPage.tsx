@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Switch, Tabs } from "design-system/react";
+import { Alert, Badge, Button, Dialog, Switch, Tabs } from "design-system/react";
 import { type ReactNode, useRef, useState } from "react";
 import { slugify } from "../../domain/common.ts";
 import { formatBasisPoints, parseScaled } from "../../domain/money.ts";
@@ -1013,7 +1013,7 @@ export function SettingsPage({
         title={t("Nastavení", "Settings")}
         subtitle={t("Změna se uloží jako koncept.", "A change is saved as a draft.")}
       />
-      <LanguageChoice />
+      <LanguageChoice unsaved={edit.touched} />
       <form className="form form-wide" onSubmit={save}>
         <fieldset className="form-fieldset" disabled={!canWrite}>
           <EditNotices edit={edit} error={error} onClear={() => setError(null)} settings />
@@ -1055,8 +1055,10 @@ export function SettingsPage({
  * the language of their Lazurio profile. It is theirs alone, takes effect at
  * once and is no part of the Organization's settings or the draft.
  */
-function LanguageChoice() {
+function LanguageChoice({ unsaved }: { unsaved: boolean }) {
   const t = useT();
+  const locale = useLocale();
+  const [asked, setAsked] = useState<LocaleChoice | null>(null);
   const [choice, setChoice] = useState<LocaleChoice>(() => readLocaleChoice());
   const choose = (next: LocaleChoice) => {
     setChoice(next);
@@ -1084,8 +1086,36 @@ function LanguageChoice() {
           { value: "cs", label: t("Čeština", "Czech") },
           { value: "en", label: "English" },
         ]}
-        onChange={choose}
+        // The App starts again, which would lose what is typed in the form below.
+        onChange={(next) => (unsaved ? setAsked(next) : choose(next))}
       />
+      {asked ? (
+        <Dialog
+          id="settings-language-unsaved"
+          size="sm"
+          title={t("Zahodit neuložené změny?", "Discard the unsaved changes?")}
+          open
+          onClose={() => setAsked(null)}
+          locale={locale}
+          footer={
+            <>
+              <Button variant="quiet" onClick={() => setAsked(null)}>
+                {t("Zůstat v nastavení", "Stay in the settings")}
+              </Button>
+              <Button variant="danger" onClick={() => choose(asked)}>
+                {t("Zahodit a změnit jazyk", "Discard and change the language")}
+              </Button>
+            </>
+          }
+        >
+          <p>
+            {t(
+              "Změna jazyka spustí aplikaci znovu a neuložené změny nastavení by se ztratily. Nejdřív je uložte do konceptu.",
+              "Changing the language starts the App again, and the unsaved changes of the settings would be lost. Save them to the draft first.",
+            )}
+          </p>
+        </Dialog>
+      ) : null}
     </section>
   );
 }

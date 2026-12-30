@@ -175,11 +175,12 @@ describe("the quote a deal follows", () => {
       entry.id === "Q-2026-0001-r1" ? { ...entry, status: "approved" as const } : entry,
     );
     expect(primaryQuote(deal("D-2026-0002"), approved)?.id).toBe("Q-2026-0001-r1");
-    // Nothing live: the newest of any status.
+    // Nothing live: no quote sets the value any more.
     const cancelled = sample.quotes.map((entry) =>
       entry.dealId === "D-2026-0002" ? { ...entry, status: "cancelled" as const } : entry,
     );
-    expect(primaryQuote(deal("D-2026-0002"), cancelled)?.id).toBe("Q-2026-0001-r2");
+    expect(primaryQuote(deal("D-2026-0002"), cancelled)).toBeUndefined();
+    expect(valueFromQuotes(deal("D-2026-0002"), cancelled)).toBeUndefined();
     expect(primaryQuote(deal("D-2026-0001"), sample.quotes)).toBeUndefined();
   });
 

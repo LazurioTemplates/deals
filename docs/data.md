@@ -89,7 +89,8 @@ sent —, `approved`, `superseded` by a later revision, `cancelled`), title,
 the day it was written (`issuedOn`) and how long it holds (`validUntil`), the
 currency, the billing entity offering it, the customer as a copy of the
 company when it was written (`customer`: `companyId`, name, IČO, DIČ,
-address), a contact, one VAT rate (`vatRate`, basis points) and whether the
+address), a contact, copies of that entity and contact as it was sent with
+(`supplier`, `contact`; below), one VAT rate (`vatRate`, basis points) and whether the
 customer accounts for the VAT (`reverseCharge`), its `sections` and `lines`,
 a reserve for changes outside the price (`changeReserve`), the texts of its
 terms, the record of the commercial terms (below), a note, and the days it
@@ -99,8 +100,15 @@ description, a `quantity` (up to three decimals), a `unit`, a `unitPrice`
 without VAT and a `discount` in basis points. A line copies its item, so a
 later change of the price list never changes a quote already written. The
 content of a superseded or cancelled quote is closed: the App refuses to save
-it (`quote_frozen`, also over the API and the tools) and changes only its
-status.
+it (`quote_frozen`, also over the API and the tools). A superseded revision
+keeps its status too; a cancelled one can be reopened by its status.
+
+**A draft prints the supplier and the contact as they are now**; once it has
+another status, the quote holds their copies (`supplier`, `contact`) and
+prints those, whatever changes in the settings or the contact later. The App
+takes a copy itself, when the status changes or another entity or contact is
+chosen, and never from what a caller sends. A quote sent before 0.9.0 has no
+copy and prints today's details until its next save or change of status.
 
 **The record of the commercial terms** (`commercialTerms` of a quote) says
 which terms a quote offered and how the customer accepted them, never the
@@ -162,9 +170,13 @@ a contact).
   is refused (`invalid_record`), and the editor marks it before saving.
 - **A deal's value follows its primary quote** while that quote has a line:
   the quote `primaryQuoteId` names, else the deal's approved quote, else its
-  newest revision that is a draft, active or approved, else its newest quote.
-  The App saves the quote and the deal's new value in one write; a deal
-  whose value differs from its primary quote's subtotal is a warning.
+  newest revision that is a draft, active or approved. A deal whose quotes are
+  all cancelled or superseded has its own value again.
+  The App saves the quote and the deal's new value in one write and refuses to
+  win the deal at another value (`value_follows_quote`); a difference made
+  past the App is a warning.
+- **The currency** of the settings cannot change while a quote is written in
+  another one (`currency_in_use`): amounts would be renamed, not converted.
 - **A payment plan split by shares** gives every payment but the last its
   share of the value rounded half up; the last takes what is left, so the
   payments always sum to the value.
@@ -180,6 +192,10 @@ It is `planned`, with 1 to 12 payments whose amounts sum exactly to the
 deal's value, or `unassigned` with none, while nobody has planned it yet.
 Winning a deal plans it when the person says how it is invoiced, else leaves
 it unassigned; reopening a deal forgets it.
+
+An invoiced or paid payment is settled: no change of the plan, the deal or its
+stage may drop it or change its month, amount or dates (`payment_settled`).
+Taking its invoice back opens it again.
 
 A payment has an id within the plan (`p1`), the month it is invoiced, its
 amount without VAT, a label („Záloha“, „Doplatek“), a note and its state:

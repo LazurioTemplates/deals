@@ -8,7 +8,7 @@ import { company } from "../domain/company.ts";
 import { contact } from "../domain/contact.ts";
 import { deal } from "../domain/deal.ts";
 import { forecastEntry, forecastNote } from "../domain/forecast-entry.ts";
-import { money } from "../domain/money.ts";
+import { basisPoints, money, quantity } from "../domain/money.ts";
 import { MONTH, paymentPlan } from "../domain/payment-plan.ts";
 import { pricebookItem } from "../domain/pricebook.ts";
 import { QUOTE_STATUSES, quote } from "../domain/quote.ts";
@@ -66,6 +66,16 @@ const newQuote = z.strictObject({
   dealId: z.string().min(1),
   title: z.string().max(200).optional(),
   pricebookItemIds: z.array(z.string()).max(200).optional(),
+  items: z
+    .array(
+      z.strictObject({
+        pricebookItemId: z.string(),
+        quantity: quantity.optional(),
+        discount: basisPoints.optional(),
+      }),
+    )
+    .max(200)
+    .optional(),
 });
 
 const importField = z.enum(ALL_IMPORT_FIELDS);
@@ -129,6 +139,9 @@ const STATUS_BY_CODE: Record<string, number> = {
   draft_write_blocked: 409,
   conflict_active: 409,
   quote_frozen: 409,
+  payment_settled: 409,
+  value_follows_quote: 409,
+  currency_in_use: 409,
   publish_conflict: 409,
   pull_blocked_by_draft: 409,
   send_pending: 409,
@@ -289,7 +302,7 @@ export function createApi(store: DealsStore, options: ApiOptions) {
     if (pathname === "/api/settings" && get) return json(await store.settings());
     if (pathname === "/api/settings" && method === "PUT") {
       const input = await body(req, save(settings));
-      return json(await store.saveSettings(input.record, input.baseRevision));
+      return json(await service.saveSettings(input.record, input.baseRevision));
     }
 
     if (pathname === "/api/companies" && get) return json(await store.listCompanies());

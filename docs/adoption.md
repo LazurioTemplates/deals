@@ -222,7 +222,7 @@ Show the person, in their language and in a few lines:
   lost, four reasons, three deal types, one placeholder entity, 21 % VAT, 30
   days, 14 days to pay, CZK, ARES off), and they change it later under
   Nastavení / Settings and Obchodníci / Salespeople; the price list starts
-  empty and is filled in Ceník / Price list or by a CSV import;
+  empty and is filled in Ceník / Price list;
 - the pull requests that will wait for them.
 
 Go on only after the person confirms this plan.
@@ -479,7 +479,7 @@ publishes.
 6. **After it, in the App.** The person sets who left to inactive under
    Obchodníci / Salespeople, adds the deal types, the billing entities and
    the quote defaults under Nastavení / Settings, fills the price list
-   (Ceník / Price list, or a CSV import) and plans the payments of the won
+   (Ceník / Price list) and plans the payments of the won
    deals that should count in the forecast (Forecast, „Nezařazené“ /
    „Unassigned“). Each of those is a draft, published only on the person's
    instruction.

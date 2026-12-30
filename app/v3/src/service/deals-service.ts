@@ -17,7 +17,13 @@ import {
   nextForecastEntryId,
 } from "../domain/forecast-entry.ts";
 import { formatMoney, MAX_AMOUNT } from "../domain/money.ts";
-import { type Payment, type PaymentPlan, withInvoice, withPaid } from "../domain/payment-plan.ts";
+import {
+  brokenSettled,
+  type Payment,
+  type PaymentPlan,
+  withInvoice,
+  withPaid,
+} from "../domain/payment-plan.ts";
 import { nextPricebookItemId, type PricebookItem } from "../domain/pricebook.ts";
 import {
   excessiveAmounts,
@@ -29,7 +35,7 @@ import {
   valueFromQuotes,
 } from "../domain/quote.ts";
 import { nextSalespersonId, type Salesperson } from "../domain/salesperson.ts";
-import { type Settings, stageById } from "../domain/settings.ts";
+import { billingEntityById, type Settings, stageById } from "../domain/settings.ts";
 import { type Stats, type StatsFilter, type StatsPeriod, stats } from "../domain/stats.ts";
 
 /**
@@ -86,6 +92,15 @@ export interface NewQuote {
   title?: string | undefined;
   /** Copy the lines of the price list items (`I-0001`) into the first sections. */
   pricebookItemIds?: string[] | undefined;
+  /** The same with a quantity and a discount each; wins over `pricebookItemIds`. */
+  items?: NewQuoteItem[] | undefined;
+}
+
+export interface NewQuoteItem {
+  pricebookItemId: string;
+  quantity?: number | undefined;
+  /** In basis points. */
+  discount?: number | undefined;
 }
 
 /** The default period of the statistics: the last 90 days up to today, both included. */
@@ -131,6 +146,17 @@ function requireCountable(value: Quote): void {
   );
 }
 
+/** Refuses to change or drop a payment that was invoiced or paid. */
+function requireSettledKept(before: PaymentPlan | undefined, after: PaymentPlan | undefined): void {
+  const broken = brokenSettled(before, after);
+  if (broken.length === 0) return;
+  const names = broken.map((entry) => entry.label ?? `${entry.month} (${entry.id})`).join(", ");
+  throw new StoreError("payment_settled", {
+    cs: `Platby ${names} jsou vyfakturované nebo zaplacené a změna by o to přišla. Nejdřív u nich v plánu plateb zrušte fakturu.`,
+    en: `The payments ${names} are invoiced or paid, and the change would lose that. Take their invoice back in the payment plan first.`,
+  });
+}
+
 export function createService(store: DealsStore, options: ServiceOptions = {}) {
   const today = options.today ?? (() => localToday());
 
@@ -147,19 +173,63 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
     return found;
   }
 
+  /** Refuses to give a deal to somebody who is no longer active. */
+  async function requireActive(ownerId: string): Promise<void> {
+    const owner = (await store.get("salespeople", ownerId))?.value;
+    if (!owner || owner.active) return;
+    const message = {
+      cs: `Obchodník ${owner.name} už není aktivní, případ mu přidělit nejde.`,
+      en: `The salesperson ${owner.name} is no longer active and cannot be given a deal.`,
+    };
+    throw new StoreError("invalid_record", message, [{ path: "ownerId", message }]);
+  }
+
+  /**
+   * A quote with the supplier and the contact it prints. A draft follows the
+   * settings and the contacts; any other status holds a copy, taken once and
+   * taken again only for another entity or contact. A copy a caller sends is
+   * never used.
+   */
+  async function withParties(value: Quote, before: Quote | undefined): Promise<Quote> {
+    const { supplier: _supplier, contact: _contact, ...next }: Quote = value;
+    if (value.status === "draft") return next;
+    let supplier = before?.billingEntityId === value.billingEntityId ? before?.supplier : undefined;
+    if (!supplier) {
+      const settings = (await store.settings()).value;
+      supplier =
+        billingEntityById(settings, value.billingEntityId) ?? settings.billingEntities?.[0];
+    }
+    let contact = before?.contactId === value.contactId ? before?.contact : undefined;
+    if (!contact && value.contactId) {
+      const found = (await store.getContact(value.contactId))?.value;
+      if (found) contact = { name: found.name, ...(found.email ? { email: found.email } : {}) };
+    }
+    return {
+      ...next,
+      ...(supplier ? { supplier: structuredClone(supplier) } : {}),
+      ...(contact ? { contact } : {}),
+    };
+  }
+
   /**
    * Saves quotes and, in the same write, the deal whose value follows them:
    * the deal's value becomes its primary quote's subtotal once that quote
    * has a line.
    */
   async function saveQuotes(
-    changes: { value: Quote; baseRevision: Revision | null }[],
+    asked: { value: Quote; baseRevision: Revision | null }[],
     dealPatch?: (deal: Deal) => Deal,
   ): Promise<Stored<Quote>[]> {
-    const dealId = changes[0]?.value.dealId;
+    const dealId = asked[0]?.value.dealId;
     if (!dealId) return [];
     const [deal, quotes] = await Promise.all([requireDeal(dealId), store.list("quotes")]);
     const merged = new Map(quotes.map((entry) => [entry.value.id, entry.value]));
+    const changes = await Promise.all(
+      asked.map(async (change) => ({
+        ...change,
+        value: await withParties(change.value, merged.get(change.value.id)),
+      })),
+    );
     for (const change of changes) merged.set(change.value.id, change.value);
     let next = dealPatch ? dealPatch(deal.value) : deal.value;
     const value = valueFromQuotes(next, [...merged.values()]);
@@ -188,6 +258,20 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
   }
 
   return {
+    /** Saves the settings; the currency stays while quotes are written in another one. */
+    async saveSettings(value: Settings, baseRevision: Revision): Promise<Stored<Settings>> {
+      const [current, quotes] = await Promise.all([store.settings(), store.list("quotes")]);
+      const other = quotes.filter((entry) => entry.value.currency !== value.currency);
+      if (current.value.currency !== value.currency && other.length > 0) {
+        const message = {
+          cs: `Měnu nejde změnit na ${value.currency}: počet nabídek v jiné měně je ${other.length} a částky by se jen přejmenovaly, nepřepočetly.`,
+          en: `The currency cannot change to ${value.currency}: ${other.length} quotes are in another one, and amounts would be renamed, not converted.`,
+        };
+        throw new StoreError("currency_in_use", message, [{ path: "currency", message }]);
+      }
+      return store.saveSettings(value, baseRevision);
+    },
+
     async createCompany(input: NewCompany): Promise<Stored<Company>> {
       const id = nextCompanyId(ids(await store.listCompanies()));
       return store.saveCompany({ id, ...input }, null);
@@ -210,6 +294,7 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
 
     /** A new deal, numbered in the year it is created: `D-2026-0015`. */
     async createDeal(input: NewDeal): Promise<Stored<Deal>> {
+      await requireActive(input.ownerId);
       const createdAt = input.createdAt ?? today();
       const id = nextDealId(createdAt.slice(0, 4), ids(await store.listDeals()));
       return store.saveDeal({ ...input, id, createdAt }, null);
@@ -221,8 +306,17 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
       return store.saveActivity({ id, ...input }, null);
     },
 
-    /** Saves a deal; while it has a quote with a line, its value follows the primary quote. */
+    /**
+     * Saves a deal; while it has a quote with a line, its value follows the
+     * primary quote. It keeps a salesperson who left, but is not given to one,
+     * and it keeps its settled payments.
+     */
     async saveDeal(value: Deal, baseRevision: Revision): Promise<Stored<Deal>> {
+      const current = await store.getDeal(value.id);
+      if (current?.revision === baseRevision) {
+        if (current.value.ownerId !== value.ownerId) await requireActive(value.ownerId);
+        requireSettledKept(current.value.paymentPlan, value.paymentPlan);
+      }
       const quotes = (await store.list("quotes")).map((entry) => entry.value);
       const followed = valueFromQuotes(value, quotes);
       return store.saveDeal(
@@ -231,9 +325,17 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
       );
     },
 
-    /** Moves a deal to another stage; the rules refuse a won deal without a value. */
+    /**
+     * Moves a deal to another stage; the rules refuse a won deal without a
+     * value. The value still follows the primary quote, so winning at another
+     * one is refused, and a move that would lose a settled payment is too.
+     */
     async moveDeal(id: string, move: StageMove): Promise<Stored<Deal>> {
-      const [settings, current] = await Promise.all([store.settings(), requireDeal(id)]);
+      const [settings, current, quotes] = await Promise.all([
+        store.settings(),
+        requireDeal(id),
+        store.list("quotes"),
+      ]);
       const stage = stageById(settings.value, move.stageId);
       if (!stage) {
         throw new StoreError("invalid_record", {
@@ -249,8 +351,22 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
         ...open
       } = current.value;
       const next: Deal = { ...open, stageId: stage.id };
+      const followed = valueFromQuotes(
+        current.value,
+        quotes.map((entry) => entry.value),
+      );
+      if (followed !== undefined) next.value = followed;
       if (stage.kind === "won") {
-        next.value = move.value ?? current.value.value;
+        if (followed === undefined) next.value = move.value ?? current.value.value;
+        else if (move.value !== undefined && move.value !== followed) {
+          const money = (locale: "cs" | "en") =>
+            formatMoney(followed, settings.value.currency, locale);
+          const message = {
+            cs: `Hodnota případu se řídí jeho nabídkou: ${money("cs")} bez DPH. Zadejte ji, nebo nejdřív upravte nabídku.`,
+            en: `The value of the deal follows its quote: ${money("en")} without VAT. Use it, or change the quote first.`,
+          };
+          throw new StoreError("value_follows_quote", message, [{ path: "value", message }]);
+        }
         next.closedAt = move.closedAt ?? current.value.closedAt ?? today();
         next.paymentPlan = move.paymentPlan ??
           current.value.paymentPlan ?? { status: "unassigned", payments: [] };
@@ -260,12 +376,21 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
         if (move.lossReasonId !== undefined) next.lossReasonId = move.lossReasonId;
         if (move.lossNote?.trim()) next.lossNote = move.lossNote.trim();
       }
+      if (current.revision === move.baseRevision) {
+        requireSettledKept(current.value.paymentPlan, next.paymentPlan);
+      }
       return store.saveDeal(next, move.baseRevision);
     },
 
-    /** Plans how a won deal is invoiced, or puts it back among the unassigned. */
+    /**
+     * Plans how a won deal is invoiced, or puts it back among the unassigned;
+     * its settled payments stay (`changePayment` takes one back).
+     */
     async planPayments(id: string, plan: PaymentPlan, baseRevision: Revision) {
       const current = await requireDeal(id);
+      if (current.revision === baseRevision) {
+        requireSettledKept(current.value.paymentPlan, plan);
+      }
       return store.saveDeal({ ...current.value, paymentPlan: plan }, baseRevision);
     },
 
@@ -375,8 +500,10 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
         quotes.map((entry) => entry.value.number),
       );
       const firstSection = defaults.sections[0]?.id ?? "items";
-      const lines = (input.pricebookItemIds ?? []).flatMap((itemId, index) => {
-        const item = items.find((entry) => entry.value.id === itemId)?.value;
+      const wanted: NewQuoteItem[] =
+        input.items ?? (input.pricebookItemIds ?? []).map((id) => ({ pricebookItemId: id }));
+      const lines = wanted.flatMap((entry, index) => {
+        const item = items.find((stored) => stored.value.id === entry.pricebookItemId)?.value;
         if (!item) return [];
         const sectionId = defaults.sections.some((section) => section.id === item.sectionId)
           ? (item.sectionId as string)
@@ -388,9 +515,10 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
             pricebookItemId: item.id,
             name: item.name,
             ...(item.description ? { description: item.description } : {}),
-            quantity: 1,
+            quantity: entry.quantity ?? 1,
             unit: item.unit,
             unitPrice: item.unitPrice,
+            ...(entry.discount ? { discount: entry.discount } : {}),
           },
         ];
       });
@@ -435,8 +563,7 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
 
     /**
      * Saves a quote; its deal's value follows when it is the primary quote. A
-     * superseded or cancelled quote is refused: only `setQuoteStatus` changes
-     * it. A stale revision is left to the store, which says what changed.
+     * superseded or cancelled quote is refused (`isFrozen`). A stale revision is left to the store, which says what changed.
      */
     async saveQuote(value: Quote, baseRevision: Revision): Promise<Stored<Quote>> {
       const current = await requireQuote(value.id);
@@ -502,6 +629,8 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
     /**
      * Changes the status of a quote: active records the day it was sent,
      * approved the day it was approved and makes it the deal's primary quote.
+     * A superseded revision keeps its status: it is history, and reopening it
+     * would let somebody rewrite what the customer got.
      */
     async setQuoteStatus(
       id: string,
@@ -509,6 +638,12 @@ export function createService(store: DealsStore, options: ServiceOptions = {}) {
       baseRevision: Revision,
     ): Promise<Stored<Quote>> {
       const current = await requireQuote(id);
+      if (current.revision === baseRevision && current.value.status === "superseded") {
+        throw new StoreError("quote_frozen", {
+          cs: `Nabídka ${id} je nahrazená novější revizí a její stav už změnit nejde. Pokračujte v nejnovější revizi, nebo založte další.`,
+          en: `The quote ${id} is superseded by a later revision and its status can no longer change. Go on in the latest revision, or create the next one.`,
+        });
+      }
       const next: Quote = { ...current.value, status };
       if (status === "active" && !next.sentOn) next.sentOn = today();
       if (status === "approved" && !next.approvedOn) next.approvedOn = today();

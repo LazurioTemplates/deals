@@ -1,7 +1,7 @@
 import { Alert, Badge, Button, Checkbox, EmptyState, Icon } from "design-system/react";
 import { useMemo, useState } from "react";
 import { localToday } from "../../domain/common.ts";
-import { type CsvTable, parseCsv } from "../../domain/csv.ts";
+import { CsvError, type CsvTable, parseCsv } from "../../domain/csv.ts";
 import type { Locale } from "../../i18n/locale.ts";
 import {
   guessMapping,
@@ -83,6 +83,17 @@ const DELIMITER_NAMES: Record<string, { cs: string; en: string }> = {
   "\t": { cs: "tabulátor", en: "tab" },
 };
 
+/** The table of a CSV text, or where the text breaks; neither for an empty one. */
+export function readTable(text: string): { table: CsvTable | null; malformed: CsvError | null } {
+  if (!text.trim()) return { table: null, malformed: null };
+  try {
+    return { table: parseCsv(text), malformed: null };
+  } catch (caught) {
+    if (caught instanceof CsvError) return { table: null, malformed: caught };
+    throw caught;
+  }
+}
+
 /**
  * Imports companies, contacts or deals from a CSV export: the file is read
  * in the browser, its columns mapped to fields with guesses from Czech,
@@ -105,7 +116,7 @@ export function ImportPage({ data, onChanged }: { data: AppData; onChanged: () =
   const [error, setError] = useState<unknown>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
 
-  const table = useMemo(() => (text.trim() ? parseCsv(text) : null), [text]);
+  const { table, malformed } = useMemo(() => readTable(text), [text]);
   const key = table ? `${kind}\n${table.headers.join("\u0001")}` : "";
   // The guesses follow a new file or a new kind; the person's choices stay otherwise.
   const mapping = useMemo(
@@ -278,7 +289,20 @@ export function ImportPage({ data, onChanged }: { data: AppData; onChanged: () =
                 "Oddělovač (čárka, středník, tabulátor) a kódování se poznají samy.",
                 "The delimiter (comma, semicolon, tab) and the encoding are detected.",
               )}
-              error={fileError ?? undefined}
+              error={
+                fileError ??
+                (malformed
+                  ? malformed.reason === "unclosed-quote"
+                    ? t(
+                        `Na řádku ${malformed.row} začíná uvozovka, která nikde nekončí. Opravte ji v souboru a nahrajte ho znovu; nic se neimportovalo.`,
+                        `Row ${malformed.row} opens a quote that never ends. Correct it in the file and load it again; nothing was imported.`,
+                      )
+                    : t(
+                        `Na řádku ${malformed.row} pokračuje text za koncovou uvozovkou. Opravte ho v souboru a nahrajte ho znovu; nic se neimportovalo.`,
+                        `Row ${malformed.row} has text after a closing quote. Correct it in the file and load it again; nothing was imported.`,
+                      )
+                  : undefined)
+              }
               wide
             >
               <input

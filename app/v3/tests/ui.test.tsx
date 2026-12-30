@@ -14,11 +14,13 @@ import { createApi } from "../src/server/api.ts";
 import { type AppData, detailKey, loadAppData } from "../src/ui/App.tsx";
 import { ApiError, api, type Stored } from "../src/ui/api.ts";
 import { englishModel } from "../src/ui/components/DraftCard.tsx";
+import { PaymentPlanEditor } from "../src/ui/components/PaymentPlanEditor.tsx";
 import { QuoteSummary } from "../src/ui/components/quotes/QuoteCards.tsx";
 import { QuoteLines } from "../src/ui/components/quotes/QuoteLines.tsx";
 import {
   buildQuote,
   type LineForm,
+  lineWithItem,
   previewTotals,
   problemsOf,
   type QuoteForm,
@@ -42,7 +44,7 @@ import { ContactPage, contactFormOf, submitContact } from "../src/ui/pages/Conta
 import { DealListPage } from "../src/ui/pages/DealListPage.tsx";
 import { DealPage, dealFormOf, submitDeal } from "../src/ui/pages/DealPage.tsx";
 import { ForecastPage } from "../src/ui/pages/ForecastPage.tsx";
-import { ImportPage } from "../src/ui/pages/ImportPage.tsx";
+import { ImportPage, readTable } from "../src/ui/pages/ImportPage.tsx";
 import { OverviewPage } from "../src/ui/pages/OverviewPage.tsx";
 import { PricebookPage } from "../src/ui/pages/PricebookPage.tsx";
 import { QuoteListPage } from "../src/ui/pages/QuoteListPage.tsx";
@@ -398,6 +400,90 @@ describe("a quote with an amount too large to count", () => {
   test("a price beyond the limit is no amount", () => {
     const form = formOf([{ quantity: "1", unitPrice: "1000000000000,01" }]);
     expect(problemsOf(form, "cs").lines).toEqual({ l1: { unitPrice: true } });
+  });
+});
+
+describe("what the page keeps from being lost", () => {
+  const data = appData("cs");
+
+  test("a sent quote prints the supplier and the contact it was sent with", () => {
+    const settings = data.settings.value;
+    const later: AppData = {
+      ...data,
+      settings: stored({
+        ...settings,
+        billingEntities: (settings.billingEntities ?? []).map((entry) => ({
+          ...entry,
+          name: "Přejmenovaná s.r.o.",
+        })),
+      }),
+      contacts: data.contacts.map((entry) => stored({ ...entry.value, name: "Někdo Jiný" })),
+    };
+    for (const id of ["Q-2026-0001-r1", "Q-2026-0001-r2"]) {
+      const html = render("cs", <QuotePrintPage data={later} id={id} />);
+      expect(html).toContain("Vzorová obchodní s.r.o.");
+      expect(html).toContain("Eva Smyšlená");
+      expect(html).not.toContain("Přejmenovaná");
+      expect(html).not.toContain("Někdo Jiný");
+    }
+    // A draft follows the settings.
+    const draft = data.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
+    expect(render("cs", <QuotePrintPage data={later} id={draft.id} />)).toContain("Přejmenovaná");
+  });
+
+  test("another price list item takes its own description, the person's own stays", () => {
+    const [from, to] = [
+      { id: "I-0001", name: "Stůl", description: "Dub", unit: "ks", unitPrice: 100, active: true },
+      { id: "I-0002", name: "Židle", unit: "ks", unitPrice: 50, active: true },
+    ];
+    if (!from || !to) throw new Error("no items");
+    const line = quoteFormOf(data.quotes[0]?.value, "cs").lines[0] as LineForm;
+    const copied = { ...line, pricebookItemId: from.id, description: "Dub" };
+    expect(lineWithItem(copied, to, [from, to], "cs")).toMatchObject({
+      pricebookItemId: "I-0002",
+      name: "Židle",
+      description: "",
+      unitPrice: "0,50",
+    });
+    const own = { ...copied, description: "Podle výkresu" };
+    expect(lineWithItem(own, to, [from, to], "cs").description).toBe("Podle výkresu");
+  });
+
+  test("an invoiced payment and the split of its plan are locked in the editor", () => {
+    const plan = (invoicedOn?: string) =>
+      render(
+        "cs",
+        <PaymentPlanEditor
+          value={{
+            status: "planned",
+            payments: [
+              { id: "p1", month: "2026-10", amount: 40, ...(invoicedOn ? { invoicedOn } : {}) },
+              { id: "p2", month: "2026-12", amount: 60 },
+            ],
+          }}
+          total={100}
+          currency="CZK"
+          today={TODAY}
+          idPrefix="plan"
+          onChange={() => {}}
+        />,
+      );
+    const locked = (html: string, id: string) =>
+      new RegExp(`<input[^>]*id="plan-${id}"[^>]*>`).exec(html)?.[0].includes('disabled=""');
+    const html = plan("2026-10-21");
+    for (const field of ["month", "share", "amount"]) {
+      expect({ field, locked: locked(html, `${field}-p1`) }).toEqual({ field, locked: true });
+      expect({ field, locked: locked(html, `${field}-p2`) }).toEqual({ field, locked: false });
+      expect(locked(plan(), `${field}-p1`)).toBe(false);
+    }
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(<span[^>]*>)?50\/50/);
+    expect(html).toContain("Nejdřív u platby zrušte fakturu.");
+  });
+
+  test("a broken CSV is an error of the file, never a table", () => {
+    expect(readTable("")).toEqual({ table: null, malformed: null });
+    expect(readTable('a,b\n"x,y').malformed?.row).toBe(2);
+    expect(readTable("a,b\nx,y").table?.rows).toEqual([["x", "y"]]);
   });
 });
 

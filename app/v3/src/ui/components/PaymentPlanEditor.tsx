@@ -1,7 +1,12 @@
 import { cx } from "design-system";
 import { Alert, Button, Switch } from "design-system/react";
 import { useEffect, useRef, useState } from "react";
-import { equalShares, MAX_PAYMENTS, type PaymentPlan } from "../../domain/payment-plan.ts";
+import {
+  equalShares,
+  isSettled,
+  MAX_PAYMENTS,
+  type PaymentPlan,
+} from "../../domain/payment-plan.ts";
 import { useFormat, useLocale, useT } from "../i18n.tsx";
 import {
   addPayment,
@@ -72,6 +77,9 @@ export function PaymentPlanEditor({
   const setPayments = (next: PaymentPlan["payments"]) => emit({ ...plan, payments: next });
   const several = payments.length > 1;
   const missing = difference(payments, total);
+  // A split writes every amount again, so it waits until no payment is invoiced or paid.
+  const anySettled = payments.some(isSettled);
+  const splitDisabled = disabled || anySettled;
 
   const typed = (key: string, shown: string) => (typing?.key === key ? typing.text : shown);
   const blur = () => setTyping(null);
@@ -85,7 +93,7 @@ export function PaymentPlanEditor({
             type="button"
             className={cx("chip", !several && "is-active")}
             aria-pressed={!several}
-            disabled={disabled}
+            disabled={splitDisabled}
             onClick={() => setPayments(resplit(payments.slice(0, 1), total, [10_000], ""))}
           >
             {t("Jedna platba", "One payment")}
@@ -94,7 +102,7 @@ export function PaymentPlanEditor({
             type="button"
             className={cx("chip", several && "is-active")}
             aria-pressed={several}
-            disabled={disabled}
+            disabled={splitDisabled}
             onClick={() => {
               if (!several) setPayments(equalSplit(payments, total, 2, payments[0]?.month ?? ""));
             }}
@@ -108,7 +116,7 @@ export function PaymentPlanEditor({
             <select
               className="ds-select"
               value={payments.length}
-              disabled={disabled}
+              disabled={splitDisabled}
               onChange={(event) =>
                 setPayments(
                   equalSplit(payments, total, Number(event.target.value), payments[0]?.month ?? ""),
@@ -133,7 +141,7 @@ export function PaymentPlanEditor({
               key={split.id}
               variant="soft"
               size="sm"
-              disabled={disabled}
+              disabled={splitDisabled}
               onClick={() =>
                 setPayments(resplit(payments, total, split.shares, payments[0]?.month ?? ""))
               }
@@ -144,7 +152,7 @@ export function PaymentPlanEditor({
           <Button
             variant="soft"
             size="sm"
-            disabled={disabled}
+            disabled={splitDisabled}
             onClick={() =>
               setPayments(
                 resplit(payments, total, equalShares(payments.length), payments[0]?.month ?? ""),
@@ -156,6 +164,14 @@ export function PaymentPlanEditor({
         </div>
       ) : null}
 
+      {anySettled ? (
+        <p className="muted small">
+          {t(
+            "Vyfakturovanou nebo zaplacenou platbu a rozdělení plánu nejde měnit. Nejdřív u platby zrušte fakturu.",
+            "An invoiced or paid payment and the split of the plan cannot change. Take the payment's invoice back first.",
+          )}
+        </p>
+      ) : null}
       <ol className="plan-editor-rows">
         {payments.map((payment, index) => {
           const shareKey = `${payment.id}:share`;
@@ -166,7 +182,7 @@ export function PaymentPlanEditor({
             setPayments(
               payments.map((entry, at) => (at === index ? { ...entry, ...change } : entry)),
             );
-          const settled = payment.invoicedOn !== undefined || payment.paidOn !== undefined;
+          const settled = isSettled(payment);
           return (
             <li key={payment.id} className="plan-editor-row">
               <span className="plan-editor-number small muted" aria-hidden="true">
@@ -179,7 +195,7 @@ export function PaymentPlanEditor({
                   type="month"
                   id={`${idPrefix}-month-${payment.id}`}
                   value={payment.month}
-                  disabled={disabled}
+                  disabled={disabled || settled}
                   aria-label={t(`Měsíc platby ${number}`, `Month of payment ${number}`)}
                   onChange={(event) => {
                     if (event.target.value) update({ month: event.target.value });
@@ -219,7 +235,7 @@ export function PaymentPlanEditor({
                   id={`${idPrefix}-share-${payment.id}`}
                   inputMode="decimal"
                   value={typed(shareKey, shareText(share, locale))}
-                  disabled={disabled}
+                  disabled={disabled || settled}
                   aria-label={t(`Podíl platby ${number} v %`, `Share of payment ${number} in %`)}
                   onChange={(event) => {
                     const text = event.target.value;
@@ -239,7 +255,7 @@ export function PaymentPlanEditor({
                   id={`${idPrefix}-amount-${payment.id}`}
                   inputMode="decimal"
                   value={typed(amountKey, f.amount(payment.amount))}
-                  disabled={disabled}
+                  disabled={disabled || settled}
                   aria-label={t(
                     `Částka platby ${number} bez DPH`,
                     `Amount of payment ${number} without VAT`,
@@ -325,7 +341,7 @@ export function PaymentPlanEditor({
           tone="warning"
           locale={locale}
           actions={
-            missing + (payments.at(-1)?.amount ?? 0) >= 0 ? (
+            missing + (payments.at(-1)?.amount ?? 0) >= 0 && !payments.slice(-1).some(isSettled) ? (
               <Button
                 variant="secondary"
                 size="sm"

@@ -190,7 +190,7 @@ export function QuoteListPage({
       width: 150,
       interactive: true,
       render: (entry) =>
-        canWrite ? (
+        canWrite && entry.value.status !== "superseded" ? (
           <div
             className={`ds-select-wrap quote-status-select stage-pill stage-pill--${QUOTE_STATUS_TONES[entry.value.status]}`}
           >
@@ -381,6 +381,7 @@ export function QuoteListPage({
             })}
             cardKey={(entry) => entry.value.id}
             cardHref={(entry) => href({ page: "quote", id: entry.value.id })}
+            accepts={(entry) => entry.value.status !== "superseded"}
             onMove={(entry, status) => void setStatus(entry, status as QuoteStatus)}
             renderCard={(entry) => (
               <>

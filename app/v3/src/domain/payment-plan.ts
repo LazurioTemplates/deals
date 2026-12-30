@@ -94,7 +94,9 @@ export function splitValue(value: number, shares: readonly number[], first: stri
   let left = BigInt(value);
   return shares.map((share, index) => {
     const last = index === shares.length - 1;
-    const amount = last ? left : roundDiv(BigInt(value) * BigInt(share), 10_000n);
+    // Rounding up a tiny value may ask for more than is left; no payment goes below zero.
+    const rounded = roundDiv(BigInt(value) * BigInt(share), 10_000n);
+    const amount = last || rounded > left ? left : rounded;
     left -= amount;
     return { id: `p${index + 1}`, month: addMonths(first, index), amount: safe(amount) };
   });
@@ -123,6 +125,29 @@ export function nextPaymentId(payments: readonly Pick<Payment, "id">[]): string 
 /** Whether a payment was invoiced or paid, so a change of the value no longer re-splits the plan. */
 export function isSettled(value: Payment): boolean {
   return value.invoicedOn !== undefined || value.paidOn !== undefined;
+}
+
+/**
+ * The settled payments of a plan another plan does not keep: one that is
+ * missing in it, or whose month, amount, invoice, due date or payment is not
+ * the same. A change of the plan or of the stage must keep them all; only
+ * taking the invoice back (`withInvoice`, `withPaid`) opens such a payment.
+ */
+export function brokenSettled(
+  before: Pick<PaymentPlan, "payments"> | undefined,
+  after: Pick<PaymentPlan, "payments"> | undefined,
+): Payment[] {
+  return (before?.payments ?? []).filter(isSettled).filter((entry) => {
+    const kept = after?.payments.find((other) => other.id === entry.id);
+    return (
+      !kept ||
+      kept.month !== entry.month ||
+      kept.amount !== entry.amount ||
+      kept.invoicedOn !== entry.invoicedOn ||
+      kept.dueOn !== entry.dueOn ||
+      kept.paidOn !== entry.paidOn
+    );
+  });
 }
 
 /**

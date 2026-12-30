@@ -2,20 +2,57 @@
 
 ## Unreleased
 
+### For whoever runs it
+
+- **The data repository** takes one changed schema,
+  `schemas/quotes.schema.json`, before the App of this release writes to it:
+  its validator refuses the two new fields of a quote without it. No migration
+  and no other change.
+- The API and the tools for agents refuse some writes they accepted before:
+  `quote_frozen`, `payment_settled`, `value_follows_quote` and
+  `currency_in_use`, all 409. The texts say what to do instead.
+
 ### Fixed
 
-- A superseded or cancelled quote can no longer be changed past the editor.
-  The page locked it, the API and the tool `save_quote` did not, so an agent
-  could rewrite a revision already sent to a customer. Both refuse it now with
-  `quote_frozen` (409); its status can still be changed.
+- **A quote already sent stays as it was sent.** A superseded or cancelled
+  quote could be rewritten through the API and the tool `save_quote`, and a
+  superseded one turned back into a draft in the list of quotes; both are
+  refused now. Its print followed later changes of the supplier in Settings
+  and of the contact; a quote that is no longer a draft now holds a copy of
+  both (`supplier`, `contact`). One sent before this release gets its copy
+  with its next save or change of status.
+- **An invoiced or paid payment is not lost.** Winning a deal again with new
+  payments, reopening it, or editing its plan could drop the payment or move
+  it under its invoice. Every write refuses that until the invoice is taken
+  back, and the editor locks such a payment and the split of its plan.
+- **A won deal has the value of its quote.** Closing it at another value is
+  refused; before, the two differed and the forecast followed the wrong one.
+- A cancelled or superseded quote no longer sets the value of a deal without
+  another quote, as the App said when it cancelled one.
+- A new deal, or another deal, is not given to a salesperson who left. They
+  keep the deals they have.
+- The currency cannot change while quotes are written in another one, and the
+  editor of a quote shows the quote's own currency.
 - A quote line whose price × quantity is more than an amount may be, or lines
-  whose sum is, no longer break the editor. The line or the total shows what
-  is wrong and the quote is not saved; the API and the tools answer 422
-  `invalid_record` (`create_quote`: `invalid_input`) instead of 500, before
-  anything is written.
+  whose sum is, no longer break the editor: it marks the line or the total and
+  does not save, and the API answers 422 `invalid_record` instead of 500.
+- The tool `create_quote` writes the quote with its quantities and discounts
+  at once; when they were refused, a quote with a quantity of one stayed.
 - An import no longer creates the company or the salesperson of a row it
-  refused. One that another row needs is still created, and the preview, the
-  report and the draft agree.
+  refused, unless another row needs them. A CSV with a quote that never ends,
+  or with text after a closing one, is refused with its row; it swallowed the
+  rows after it.
+- A quote line changed to another price list item takes that item's
+  description, unless the person wrote their own.
+- Preview and print saves unsaved changes of the quote first, and the change
+  of the language asks before it drops unsaved settings.
+- A split of a few hellers among many payments no longer ends below zero.
+- `get_forecast` returns the overdue payments of every year (`overdue`), and
+  the skill `weekly-pipeline-review` reads them there; those of last year were
+  missing.
+- Texts: the notice on a draft's print no longer asks to mark the quote as
+  sent before it is, `docs/adoption.md` no longer promises an import of the
+  price list, and the description of the App says what the forecast is.
 
 ## 0.8.1 — 2026-12-30
 

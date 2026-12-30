@@ -559,7 +559,7 @@ describe("HTTP API of 0.2.0", () => {
     ]);
   });
 
-  test("a superseded or cancelled quote keeps its content, only its status changes", async () => {
+  test("a superseded quote stays as it was sent, a cancelled one until it is reopened", async () => {
     const { call } = setup();
     type Saved = { value: Quote; revision: string };
     const read = async (id: string) =>
@@ -582,6 +582,14 @@ describe("HTTP API of 0.2.0", () => {
     );
     // An editor who opened it before it was superseded learns that it changed.
     expect((await edit(opened)).body.code).toBe("record_changed");
+    // Nor through its status: a draft could be edited.
+    for (const status of ["draft", "active", "approved", "cancelled"]) {
+      const reopened = await call("POST", "/api/quotes/Q-2026-0002-r1/status", {
+        status,
+        baseRevision: superseded.revision,
+      });
+      expect({ status, code: reopened.body.code }).toEqual({ status, code: "quote_frozen" });
+    }
     expect(await read("Q-2026-0002-r1")).toEqual(superseded);
 
     const second = await read("Q-2026-0002-r2");
@@ -624,6 +632,158 @@ describe("HTTP API of 0.2.0", () => {
     expect(sum.body).toMatchObject({ code: "invalid_record", issues: [{ path: "lines" }] });
     // Nothing was written, not even a draft.
     expect(await call("GET", "/api/quotes/Q-2026-0002-r1")).toMatchObject({ body: opened });
+  });
+
+  test("a sent quote keeps the supplier and the contact it was sent with", async () => {
+    const { call, store } = setup();
+    const quoteOf = async (id: string) => (await store.get("quotes", id))?.value as Quote;
+    const created = (await call("POST", "/api/quotes", {
+      dealId: "D-2026-0004",
+      pricebookItemIds: ["I-0001"],
+    })) as unknown as { body: { value: Quote; revision: string } };
+    const { id } = created.body.value;
+    expect(created.body.value.supplier).toBeUndefined();
+    const sent = await call("POST", `/api/quotes/${id}/status`, {
+      status: "active",
+      baseRevision: created.body.revision,
+    });
+    const before = await quoteOf(id);
+    expect(before.supplier?.name).toBe("Vzorová obchodní s.r.o.");
+    expect(before.contact?.name).toBeTruthy();
+    // The supplier moves and the contact is renamed afterwards.
+    const settings = await store.settings();
+    const [first, ...others] = settings.value.billingEntities ?? [];
+    if (!first) throw new Error("no billing entity in the sample");
+    await store.saveSettings(
+      { ...settings.value, billingEntities: [{ ...first, name: "Jiná s.r.o." }, ...others] },
+      settings.revision,
+    );
+    const contact = await store.getContact(before.contactId as string);
+    if (!contact) throw new Error("no contact in the sample");
+    await store.saveContact({ ...contact.value, name: "Někdo Jiný" }, contact.revision);
+    // A save, even one that sends another copy, keeps the one it was sent with.
+    const saved = await call("PUT", `/api/quotes/${id}`, {
+      record: { ...before, note: "Volat v lednu", supplier: { id: "x", name: "Podvrh" } },
+      baseRevision: (sent.body as unknown as { revision: string }).revision,
+    });
+    expect(saved.status).toBe(200);
+    expect(await quoteOf(id)).toMatchObject({
+      note: "Volat v lednu",
+      supplier: before.supplier,
+      contact: before.contact,
+    });
+    // The next revision is a draft again, the superseded one keeps its copy.
+    const next = await call("POST", `/api/quotes/${id}/revise`, {});
+    expect((next.body as unknown as { value: Quote }).value.supplier).toBeUndefined();
+    expect((await quoteOf(id)).supplier).toEqual(before.supplier);
+  });
+
+  test("cancelling the only quote gives the deal its own value back", async () => {
+    const { call } = setup();
+    const created = (await call("POST", "/api/quotes", {
+      dealId: "D-2026-0001",
+      pricebookItemIds: ["I-0001"],
+    })) as unknown as { body: { value: Quote; revision: string } };
+    await call("POST", `/api/quotes/${created.body.value.id}/status`, {
+      status: "cancelled",
+      baseRevision: created.body.revision,
+    });
+    const deal = (await call("GET", "/api/deals/D-2026-0001")).body as unknown as {
+      value: Deal;
+      revision: string;
+    };
+    const saved = await call("PUT", "/api/deals/D-2026-0001", {
+      record: { ...deal.value, value: 9_000_000 },
+      baseRevision: deal.revision,
+    });
+    expect(saved.body.value).toMatchObject({ value: 9_000_000 });
+  });
+
+  test("a deal is not given to a salesperson who left, but keeps one", async () => {
+    const { call, store } = setup();
+    const deal = { title: "Nový", companyId: "C-0001", stageId: "lead", value: 0 };
+    const refused = await call("POST", "/api/deals", { record: { ...deal, ownerId: "S-0003" } });
+    expect(refused.status).toBe(422);
+    expect(refused.body).toMatchObject({ code: "invalid_record", issues: [{ path: "ownerId" }] });
+    const created = (await call("POST", "/api/deals", {
+      record: { ...deal, ownerId: "S-0001" },
+    })) as unknown as { body: { value: Deal; revision: string } };
+    const url = `/api/deals/${created.body.value.id}`;
+    const given = await call("PUT", url, {
+      record: { ...created.body.value, ownerId: "S-0003" },
+      baseRevision: created.body.revision,
+    });
+    expect(given.status).toBe(422);
+    // Somebody who leaves later keeps the deal, and it can still be edited.
+    const owner = await store.get("salespeople", "S-0001");
+    if (!owner) throw new Error("S-0001 missing");
+    await store.save("salespeople", { ...owner.value, active: false }, owner.revision);
+    const edited = await call("PUT", url, {
+      record: { ...created.body.value, title: "Nový název" },
+      baseRevision: created.body.revision,
+    });
+    expect(edited.status).toBe(200);
+  });
+
+  test("the currency stays while a quote is written in another one", async () => {
+    const { call } = setup();
+    const settings = (await call("GET", "/api/settings")).body as unknown as {
+      value: { currency: string };
+      revision: string;
+    };
+    const refused = await call("PUT", "/api/settings", {
+      record: { ...settings.value, currency: "EUR" },
+      baseRevision: settings.revision,
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({
+      code: "currency_in_use",
+      issues: [{ path: "currency" }],
+    });
+  });
+
+  test("no write drops or changes an invoiced payment until its invoice is taken back", async () => {
+    const { call } = setup();
+    const read = async () =>
+      (await call("GET", "/api/deals/D-2026-0011")).body as unknown as {
+        value: Deal;
+        revision: string;
+      };
+    const { value, revision } = await read();
+    const plan = value.paymentPlan as NonNullable<Deal["paymentPlan"]>;
+    const moved = {
+      ...plan,
+      payments: plan.payments.map((entry) =>
+        entry.id === "p1" ? { ...entry, month: "2027-01" } : entry,
+      ),
+    };
+    const writes: [string, string, object][] = [
+      ["PUT", "/plan", { plan: moved }],
+      ["PUT", "/plan", { plan: { status: "unassigned", payments: [] } }],
+      ["PUT", "", { record: { ...value, paymentPlan: moved } }],
+      ["POST", "/stage", { stageId: "negotiation" }],
+      ["POST", "/stage", { stageId: "won", paymentPlan: moved }],
+    ];
+    for (const [method, path, body] of writes) {
+      const refused = await call(method, `/api/deals/D-2026-0011${path}`, {
+        ...body,
+        baseRevision: revision,
+      });
+      expect({ path, code: refused.body.code }).toEqual({ path, code: "payment_settled" });
+    }
+    expect((await read()).value).toEqual(value);
+    const back = await call("POST", "/api/deals/D-2026-0011/payments/p1", {
+      invoicedOn: null,
+      baseRevision: revision,
+    });
+    const free = await call("PUT", "/api/deals/D-2026-0011/plan", {
+      plan: {
+        ...plan,
+        payments: moved.payments.map(({ invoicedOn: _i, dueOn: _d, ...entry }) => entry),
+      },
+      baseRevision: (back.body as unknown as { revision: string }).revision,
+    });
+    expect(free.status).toBe(200);
   });
 
   test("a won deal's payments: planned, invoiced, paid and taken back", async () => {

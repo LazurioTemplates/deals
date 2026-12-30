@@ -2,7 +2,12 @@ import { Button, Dialog, Icon } from "design-system/react";
 import { useId, useState } from "react";
 import { localToday, monthOf } from "../../domain/common.ts";
 import type { Deal } from "../../domain/deal.ts";
-import { type PaymentPlan, plannedTotal, singlePayment } from "../../domain/payment-plan.ts";
+import {
+  isSettled,
+  type PaymentPlan,
+  plannedTotal,
+  singlePayment,
+} from "../../domain/payment-plan.ts";
 import type { Settings, Stage } from "../../domain/settings.ts";
 import { api, type Stored } from "../api.ts";
 import { useFormat, useLocale, useT } from "../i18n.tsx";
@@ -179,7 +184,7 @@ function WonDialog({ deal, stage, settings, open, onClose, onDone, today, switch
           <Button
             variant="secondary"
             busy={busy === "later"}
-            disabled={Boolean(valueProblem) || busy !== null}
+            disabled={Boolean(valueProblem) || busy !== null || kept?.payments.some(isSettled)}
             onClick={() => void close(later, "later")}
           >
             {t("Zařadit později", "Plan it later")}

@@ -32,6 +32,10 @@ describe("splitting a value into payments", () => {
     ]);
     // Half of one haléř is 0,5 → 1, so the rest is 0.
     expect(splitValue(1, [5000, 5000], "2026-01").map((entry) => entry.amount)).toEqual([1, 0]);
+    // Rounding up never leaves a payment below zero.
+    expect(splitValue(2, equalShares(4), "2026-01").map((entry) => entry.amount)).toEqual([
+      1, 1, 0, 0,
+    ]);
     // The amounts always sum to the value.
     for (const value of [1, 99, 1_000_001, 7_300_010]) {
       for (const count of [1, 2, 3, 7, 12]) {

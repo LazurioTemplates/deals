@@ -8,12 +8,12 @@ import { useFormat, useLocale, useT } from "../../i18n.tsx";
 import { ItemNameField, PricebookPickerDialog } from "./PricebookPick.tsx";
 import {
   customLine,
-  formatEditAmount,
   type LineForm,
   type LineProblems,
   lineFormAmount,
   lineFromItem,
   linesFormAmount,
+  lineWithItem,
   type QuoteForm,
   sectionIdFor,
 } from "./quoteForm.ts";
@@ -74,15 +74,7 @@ export function QuoteLines({
     setLines(
       form.lines.map((entry) =>
         entry.id === line.id
-          ? {
-              ...entry,
-              sectionId: target.sectionId,
-              pricebookItemId: item.id,
-              name: item.name,
-              description: entry.description || item.description || "",
-              unit: item.unit,
-              unitPrice: formatEditAmount(item.unitPrice, locale),
-            }
+          ? { ...lineWithItem(entry, item, pricebook, locale), sectionId: target.sectionId }
           : entry,
       ),
       target.sections,

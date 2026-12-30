@@ -43,7 +43,7 @@
       "schema_version": "lazurio.runtime.v1",
       "id": "replace-with-org-slug-deals-v3",
       "title": "Obchodní případy",
-      "description": "Obchodní případy, firmy, kontakty a aktivity v pipeline s váženým forecastem a statistikami: data Organizace v repository-db.",
+      "description": "Obchodní případy, firmy, kontakty a aktivity v pipeline, forecast z plánů plateb a ručních řádků a statistiky: data Organizace v repository-db.",
       "company": "REPLACE-WITH-ORG-NAME",
       "module": "deals",
       "surface": "internal",

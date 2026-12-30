@@ -39,9 +39,14 @@ export function QuotePrintPage({ data, id }: { data: AppData; id: string }) {
   }
   const quote = entry.value;
   const totals = quoteTotals(quote);
+  // A draft prints what the settings and the contact say now, any other quote
+  // the copy it holds; one saved before Deals kept a copy has only the former.
   const supplier =
-    billingEntityById(settings, quote.billingEntityId) ?? settings.billingEntities?.[0];
-  const contact = data.contacts.find((stored) => stored.value.id === quote.contactId)?.value;
+    quote.supplier ??
+    billingEntityById(settings, quote.billingEntityId) ??
+    settings.billingEntities?.[0];
+  const contact =
+    quote.contact ?? data.contacts.find((stored) => stored.value.id === quote.contactId)?.value;
   const withDiscount = quote.lines.some((line) => (line.discount ?? 0) > 0);
   const terms = [quote.terms?.vatNote, quote.terms?.payments, quote.terms?.scope].filter(
     (text): text is string => Boolean(text?.trim()),
@@ -63,8 +68,8 @@ export function QuotePrintPage({ data, id }: { data: AppData; id: string }) {
           <Alert tone="warning" locale={locale}>
             <p>
               {t(
-                "Tato nabídka je koncept. Než ji pošlete zákazníkovi, zkontrolujte ji a v editoru ji označte jako odeslanou. Toto upozornění se netiskne.",
-                "This quote is a draft. Check it before you send it to the customer, and mark it as sent in the editor. This notice is not printed.",
+                "Tato nabídka je koncept. Než ji pošlete zákazníkovi, zkontrolujte ji. Jako odeslanou ji v editoru označte, až ji opravdu pošlete. Toto upozornění se netiskne.",
+                "This quote is a draft. Check it before you send it to the customer. Mark it as sent in the editor once you have really sent it. This notice is not printed.",
               )}
             </p>
           </Alert>

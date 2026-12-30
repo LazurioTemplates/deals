@@ -67,6 +67,71 @@
           "type": "string",
           "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         },
+        "supplier": {
+          "description": "A copy of the entity offering it, taken when the quote stopped being a draft.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ico": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$"
+            },
+            "dic": {
+              "type": "string",
+              "minLength": 1
+            },
+            "address": {
+              "type": "object",
+              "properties": {
+                "street": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "city": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "postalCode": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "country": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "email": {
+              "type": "string",
+              "minLength": 1
+            },
+            "phone": {
+              "type": "string",
+              "minLength": 1
+            },
+            "website": {
+              "type": "string",
+              "minLength": 1
+            },
+            "bankAccount": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
+        },
         "customer": {
           "type": "object",
           "properties": {
@@ -117,6 +182,24 @@
         "contactId": {
           "type": "string",
           "pattern": "^P-[0-9]{4,6}$"
+        },
+        "contact": {
+          "description": "A copy of the contact, taken when the quote stopped being a draft.",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "email": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
         },
         "vatRate": {
           "type": "integer",

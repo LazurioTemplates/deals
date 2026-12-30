@@ -21,6 +21,17 @@ export interface CsvTable {
   rowNumbers: number[];
 }
 
+/** A text that is no valid CSV, with the row (as a spreadsheet counts it) where it breaks. */
+export class CsvError extends Error {
+  constructor(
+    readonly row: number,
+    readonly reason: "unclosed-quote" | "text-after-quote",
+  ) {
+    super(`row ${row}: ${reason}`);
+    this.name = "CsvError";
+  }
+}
+
 const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
 
 /**
@@ -44,17 +55,24 @@ export function detectDelimiter(text: string): CsvDelimiter {
   return best;
 }
 
-/** Every row of a CSV text as its fields, empty lines included as `[""]`. */
+/**
+ * Every row of a CSV text as its fields, empty lines included as `[""]`. A
+ * quoted field that never ends, or goes on after its closing quote, throws a
+ * `CsvError`: read on, it would swallow the rows after it.
+ */
 export function parseCsvRows(text: string, delimiter: CsvDelimiter): string[][] {
   const source = stripBom(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
   let quoted = false;
+  /** The field was in quotes and they are closed: only its end may follow. */
+  let closed = false;
   let index = 0;
   const endField = () => {
     row.push(field);
     field = "";
+    closed = false;
   };
   const endRow = () => {
     endField();
@@ -71,13 +89,14 @@ export function parseCsvRows(text: string, delimiter: CsvDelimiter): string[][] 
           continue;
         }
         quoted = false;
+        closed = true;
       } else {
         field += char;
       }
       index += 1;
       continue;
     }
-    if (char === '"' && field === "") {
+    if (char === '"' && field === "" && !closed) {
       quoted = true;
     } else if (char === delimiter) {
       endField();
@@ -86,14 +105,17 @@ export function parseCsvRows(text: string, delimiter: CsvDelimiter): string[][] 
       if (source[index + 1] === "\n") index += 1;
     } else if (char === "\n") {
       endRow();
+    } else if (closed) {
+      if (char.trim() !== "") throw new CsvError(rows.length + 1, "text-after-quote");
     } else {
       // A quote inside an unquoted field is kept as it is, as spreadsheets read it.
       field += char;
     }
     index += 1;
   }
+  if (quoted) throw new CsvError(rows.length + 1, "unclosed-quote");
   // The last row, unless the text ended with a line break.
-  if (field !== "" || row.length > 0 || quoted) endRow();
+  if (field !== "" || row.length > 0 || closed) endRow();
   return rows;
 }
 

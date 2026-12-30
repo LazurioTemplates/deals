@@ -37,7 +37,7 @@ channel `mcp` or `webmcp`, and the person's subject goes into the record's
 | `get_contact` | read | `id` | the contact, its `revision` and the deals that name it |
 | `list_quotes` | read | `deal_id`, `status`, `latest_only`, `search` | the quotes with their deal, status, dates and amounts without VAT, VAT and with VAT |
 | `get_quote` | read | `id` (`Q-2026-0001-r2`) | the whole revision, its `revision` for `save_quote`, its totals, the other revisions of its number and its deal (whether it is the primary quote) |
-| `get_forecast` | read | `year`, `owner_id`, `deal_type_id`, `billing_entity_id` | the forecast of the year: months, quarters, the total with invoiced, paid, overdue and on the way, every row with its state, groups by salesperson, deal type and entity, and the won deals without a plan (`unassigned`) |
+| `get_forecast` | read | `year`, `owner_id`, `deal_type_id`, `billing_entity_id` | the forecast of the year: months, quarters, the total with invoiced, paid, overdue and on the way, every row with its state, the overdue rows of every year (`overdue`), groups by salesperson, deal type and entity, and the won deals without a plan (`unassigned`) |
 | `get_stats` | read | `from`, `to` (the last 90 days by default), `owner_id`, `deal_type_id` | the period against the previous one: won, lost, new deals and quotes, conversion, average win and cycle, the open pipeline, the leaderboard, buckets for the charts, the won value day by day, by stage, lost by reason |
 | `check_data` | read | | the `errors` and the `warnings` of the rules across records |
 | `get_draft` | read | | the draft's state, its `revision`, `complete` and every changed record with its `path`, `reviewable` and `fields`: each changed field with its whole value `before` and `after` |
@@ -95,8 +95,16 @@ your entry and role and whether you may change data.
   `record_changed` and its `current_revision`. Read it again, tell the person
   what changed and redo the change only when it still holds.
 - **A superseded or cancelled quote is closed.** `save_quote` refuses it with
-  `quote_frozen`; write the change into a new revision (`revise_quote`). Only
-  `set_quote_status` still changes it, on the person's word.
+  `quote_frozen`; write the change into a new revision (`revise_quote`).
+  `set_quote_status` reopens a cancelled one on the person's word, never a
+  superseded one.
+- **A won deal's value is its quote's.** While the deal has a quote with a
+  line, `move_deal_stage` refuses another `value` with `value_follows_quote`:
+  change the quote first, or use its value.
+- **An invoiced or paid payment stays.** `plan_payments` and
+  `move_deal_stage` refuse to drop or change it; keep it in `payments` with its
+  `id`, `month` and `amount`, or take it back with `mark_payment` on the
+  person's word. Reopening such a deal is refused with `payment_settled`.
 - **Closing a deal asks for its details.** `move_deal_stage` to the won stage
   without `value` or `closed_at`, or to the lost stage without
   `loss_reason_id` or `closed_at`, is refused with `invalid_input`: ask the
@@ -105,7 +113,8 @@ your entry and role and whether you may change data.
   the forecast and statistics filters take `owner_id` (`S-0001`) from
   `list_salespeople`; an id that names nobody is refused by the rules
   (`invalid_record`). Somebody who left stays a salesperson with
-  `active: false`; a new deal takes an active one.
+  `active: false`; they keep their deals, and giving them another one is
+  refused (`invalid_record`).
 - **The forecast is the payment plans.** A won deal is invoiced by its
   payment plan; `move_deal_stage` to won with `payments`, or `plan_payments`
   afterwards, plans it; without a plan it waits among the `unassigned` of

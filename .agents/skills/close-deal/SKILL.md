@@ -19,9 +19,10 @@ page's tools while the App is open in the browser).
    which. Then `get_deal` for its current details, its quotes and its
    `revision`.
 2. **What closing needs**, from the person, never assumed:
-   - **won:** the final value without VAT (it may differ from the deal's
-     value; while the deal has a quote, its value is the primary quote's, so
-     ask when the person names another one) and the day it was won;
+   - **won:** the final value without VAT (while the deal has a
+     quote, its value is the primary quote's and the App refuses another one
+     with `value_follows_quote`: when the person names another, the quote
+     changes first) and the day it was won;
    - **lost:** the reason, one of the loss reasons `get_settings` lists (ask
      the person to choose when they did not name one), a short note in their
      words when they gave one, and the day it was lost.

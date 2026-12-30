@@ -26,8 +26,10 @@ not in it, whatever their probability; they are the pipeline.
    the total of the year with what is invoiced, paid and overdue, and the
    months from this one on with their `forecast`. Quote the App's numbers;
    never add them up again yourself or round them differently.
-3. **What is overdue.** The forecast's `rows` with `state: "overdue"`: an
-   invoice issued, unpaid and past its due date. For each, the deal or the
+3. **What is overdue.** The forecast's `overdue`: every invoice issued,
+   unpaid and past its due date, of every year. Never take it from `rows` or
+   from the total's `overdue`, which hold only the year shown, so an invoice of
+   last year would be missing. For each, the deal or the
    manual row by its title, the amount, the due date (`dueOn`) and the
    salesperson (`ownerId`, by name from `list_salespeople`).
 4. **What is unassigned.** The forecast's `unassigned`: won deals whose

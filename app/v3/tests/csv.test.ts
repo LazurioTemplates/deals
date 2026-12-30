@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { detectDelimiter, parseCsv, parseCsvRows } from "../src/domain/csv.ts";
+import { CsvError, detectDelimiter, parseCsv, parseCsvRows } from "../src/domain/csv.ts";
 
 describe("CSV", () => {
   test("detects a comma, a semicolon and a tab from the first line", () => {
@@ -38,6 +38,28 @@ describe("CSV", () => {
       ["a", "b"],
       ["1", "2"],
     ]);
+  });
+
+  test("refuses a quote that never ends or text after a closing one, naming the row", () => {
+    const broken = (text: string) => {
+      try {
+        parseCsv(text);
+      } catch (caught) {
+        if (caught instanceof CsvError) return { row: caught.row, reason: caught.reason };
+      }
+      return null;
+    };
+    expect(broken('name,company\n"Jane,Acme\nJohn,Beta')).toEqual({
+      row: 2,
+      reason: "unclosed-quote",
+    });
+    expect(broken('name,company\nJane,Acme\n"John"ny,Beta')).toEqual({
+      row: 3,
+      reason: "text-after-quote",
+    });
+    // Spaces around a quoted field, an empty one and a quote inside a plain one are fine.
+    expect(parseCsv('a,b,c\n"x" ,"",5" pipe').rows).toEqual([["x", "", '5" pipe']]);
+    expect(parseCsvRows('""', ",")).toEqual([[""]]);
   });
 
   test("an empty text has no headers and no rows", () => {

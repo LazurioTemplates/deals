@@ -12,6 +12,9 @@ record:
     evidence: The signed quote in the customer's e-mail
     termsUrl: https://example.com/terms
     termsVersion: 2026-01
+  contact:
+    email: harper.pretend@invented-clinic.example
+    name: Harper Pretend
   contactId: P-0009
   currency: CZK
   customer:
@@ -50,6 +53,18 @@ record:
       label: Service and support
   sentOn: 2026-10-20
   status: approved
+  supplier:
+    address:
+      city: Prague
+      country: Czechia
+      postalCode: 110 00
+      street: 12 Example Street
+    bankAccount: 000000-0000000000/0000
+    email: office@example.com
+    id: trade
+    name: Example Trading Ltd
+    phone: +420 000 000 000
+    website: https://example.com
   terms:
     payments: |-
       ## Payments

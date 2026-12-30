@@ -23,7 +23,7 @@ import {
   shareOf,
 } from "./money.ts";
 import { pricebookItemId } from "./pricebook.ts";
-import { quoteSection, quoteTerms } from "./settings.ts";
+import { billingEntity, quoteSection, quoteTerms } from "./settings.ts";
 
 /**
  * A quote („Cenová nabídka“, `data/quotes/<id>.yaml`): one revision of the
@@ -32,8 +32,9 @@ import { quoteSection, quoteTerms } from "./settings.ts";
  * customer never changes when the next one is written.
  *
  * Amounts are haléře without VAT; the VAT rate is one per quote, in basis
- * points. The customer is a copy of the company as the quote was written, so
- * a printed quote stays what it was.
+ * points. The customer is a copy of the company as the quote was written; the
+ * supplier and the contact are copied once it stops being a draft, so a
+ * printed quote stays what it was.
  */
 export const QUOTE_NUMBER = /^Q-[0-9]{4}-[0-9]{4}$/;
 export const QUOTE_ID = /^Q-[0-9]{4}-[0-9]{4}-r[0-9]{1,3}$/;
@@ -62,6 +63,9 @@ export const quoteCustomer = z.strictObject({
   dic: optionalText,
   address: address.optional(),
 });
+
+/** The contact as a sent quote prints them. */
+export const quoteContact = z.strictObject({ name: text, email: optionalText });
 
 /** How a quote's terms stand for one area of the commercial terms. */
 export const TERMS_CHOICES = [
@@ -117,8 +121,14 @@ export const quote = z.strictObject({
   validUntil: isoDate.optional(),
   currency: currencyCode,
   billingEntityId: slug.optional().describe("The entity offering it, from the settings."),
+  supplier: billingEntity
+    .optional()
+    .describe("A copy of the entity offering it, taken when the quote stopped being a draft."),
   customer: quoteCustomer,
   contactId: contactId.optional(),
+  contact: quoteContact
+    .optional()
+    .describe("A copy of the contact, taken when the quote stopped being a draft."),
   vatRate: basisPoints,
   reverseCharge: z.boolean().optional(),
   sections: z.array(quoteSection).min(1),
@@ -267,7 +277,7 @@ export function isLive(status: QuoteStatus): boolean {
 
 /**
  * Whether the content of a quote is closed: a superseded revision stays as it
- * was sent and a cancelled one is read-only. Only its status may still change.
+ * was sent for good, a cancelled one is read-only until its status opens it.
  */
 export function isFrozen(status: QuoteStatus): boolean {
   return !isLive(status);
@@ -275,8 +285,8 @@ export function isFrozen(status: QuoteStatus): boolean {
 
 /**
  * The quote a deal's value follows: the one the deal names, else its
- * approved one, else its highest revision of a live quote, else its latest
- * quote of any status; `undefined` without a quote.
+ * approved one, else its highest revision of a live quote; `undefined` when
+ * no quote offers anything any more, so the deal has its own value.
  */
 export function primaryQuote(
   deal: { id: string; primaryQuoteId?: string | undefined },
@@ -295,8 +305,7 @@ export function primaryQuote(
   const approved = own.filter((entry) => entry.status === "approved").sort(newest);
   if (approved[0]) return approved[0];
   const live = own.filter((entry) => isLive(entry.status)).sort(newest);
-  if (live[0]) return live[0];
-  return [...own].sort(newest)[0];
+  return live[0];
 }
 
 /**

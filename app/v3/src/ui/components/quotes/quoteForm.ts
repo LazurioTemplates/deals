@@ -216,6 +216,30 @@ export function lineFromItem(
   };
 }
 
+/**
+ * A line turned into another price list item: its name, unit and price, and
+ * its description too, unless the person wrote their own. A description still
+ * the same as the item the line came from describes that item, not the new one.
+ */
+export function lineWithItem(
+  line: LineForm,
+  item: PricebookItem,
+  pricebook: readonly PricebookItem[],
+  locale: Locale,
+): LineForm {
+  const from = pricebook.find((entry) => entry.id === line.pricebookItemId);
+  const own =
+    line.description.trim() !== "" && line.description.trim() !== (from?.description ?? "").trim();
+  return {
+    ...line,
+    pricebookItemId: item.id,
+    name: item.name,
+    description: own ? line.description : (item.description ?? ""),
+    unit: item.unit,
+    unitPrice: formatEditAmount(item.unitPrice, locale),
+  };
+}
+
 /** An empty line of the person's own. */
 export function customLine(
   sectionId: string,
